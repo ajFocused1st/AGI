@@ -35,7 +35,7 @@ PROFILES_ROOT = WORKSPACE_ROOT / "02_Agents" / "Profiles"
 _NOT_STATED = re.compile(
     r"\b(not (published|disclosed|available|stated|mentioned|recorded|specified|provided)|withheld|"
     r"(none|no part) of the (text|evidence|documents?|excerpts?|passages?) "
-    r"(mentions|states|identifies|names|specifies))\b"
+    r"(mentions|states|identifies|names|specifies|contains?|includes?|provides?|gives?))\b"
 )
 
 
@@ -56,6 +56,18 @@ def load_key(path: Path) -> list[dict[str, Any]]:
     return items
 
 
+def contains_value(text: str, value: str) -> bool:
+    """Whether normalized ``text`` contains ``value`` as a whole: a number must not be part
+    of a longer one ("15" is not in "150lm" or "15.5", but is in "$15" and "15.00")."""
+
+    value = normalize(value)
+    if not value:
+        return False
+    before = r"(?<![\d.])" if value[0].isdigit() else ""
+    after = r"(?!\d|\.\d*[1-9])" if value[-1].isdigit() else ""
+    return re.search(before + re.escape(value) + after, text) is not None
+
+
 def is_correct(item: dict[str, Any], answer: str) -> bool:
     """Whether an answer matches the key. Passages shown in place of an answer never count."""
     if answer.startswith(FALLBACK_NOTE):
@@ -65,15 +77,18 @@ def is_correct(item: dict[str, Any], answer: str) -> bool:
     if item.get("not_in_documents"):
         return (
             contains_uncertainty_statement(answer)
-            or any(normalize(a) in normalized for a in item.get("accept") or [] if a)
+            or any(contains_value(normalized, a) for a in item.get("accept") or [] if a)
             or bool(_NOT_STATED.search(normalized))
         )
-    return any(normalize(a) in normalized for a in accepted)
+    # A list answer ("all_of") is right when it names every item, in any order.
+    if item.get("all_of"):
+        return all(contains_value(normalized, part) for part in item["all_of"])
+    return any(contains_value(normalized, a) for a in accepted)
 
 
 def rejected_mentions(item: dict[str, Any], answer: str) -> list[str]:
     normalized = normalize(answer)
-    return [r for r in item.get("reject") or [] if r and normalize(r) in normalized]
+    return [r for r in item.get("reject") or [] if r and contains_value(normalized, r)]
 
 
 @dataclass(frozen=True)

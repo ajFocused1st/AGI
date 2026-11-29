@@ -130,6 +130,88 @@ class WordExtractionTests(unittest.TestCase):
         self.assertEqual(caught.exception.reason, "not_text")
 
 
+def make_xlsx() -> bytes:
+    import openpyxl
+
+    workbook = openpyxl.Workbook()
+    items = workbook.active
+    items.title = "Items"
+    items["B2"] = "Depot Stock Inventory"
+    items["B3"] = "Prepared by: R. Vale"
+    items.merge_cells("F5:G5")
+    items["F5"] = "Stock"
+    for column, name in enumerate(["Code", "Name", "Site", "Price", "Qty", "Reorder"], start=2):
+        items.cell(row=6, column=column, value=name)
+    rows = [
+        ("K-1", "Rotor 160", "North", "$34.50", 42, 15),
+        ("K-2", "Rotor 180", "North", 38.0, "12 units", 10),
+        None,
+        ("Subtotal", None, None, None, 54, None),
+    ]
+    for offset, row in enumerate(rows):
+        if row is None:
+            continue
+        for column, value in enumerate(row, start=2):
+            if value is not None:
+                items.cell(row=7 + offset, column=column, value=value)
+    hidden = workbook.create_sheet("lookup")
+    hidden["A1"] = "Secret dropdown value"
+    hidden.sheet_state = "hidden"
+    out = io.BytesIO()
+    workbook.save(out)
+    return out.getvalue()
+
+
+@unittest.skipUnless(document_text.XLSX_SUPPORTED, "openpyxl is not installed")
+class SpreadsheetExtractionTests(unittest.TestCase):
+    def test_each_row_is_one_line_that_names_its_columns(self) -> None:
+        text = document_text.extract_text(".xlsx", make_xlsx())
+
+        self.assertIn("## Sheet: Items", text)
+        self.assertIn("Depot Stock Inventory", text)  # the title above the table is kept
+        self.assertIn("Columns: Code | Name | Site | Price | Qty | Reorder", text)
+        self.assertIn(
+            "Row 7 | Code: K-1 | Name: Rotor 160 | Site: North | Price: $34.50 | Qty: 42 | Reorder: 15",
+            text,
+        )
+        # A whole-number float shows as an integer; text in a number column is kept as typed.
+        self.assertIn("Row 8 | Code: K-2 | Name: Rotor 180 | Site: North | Price: 38 | Qty: 12 units", text)
+        self.assertIn("Row 10 | Code: Subtotal | Qty: 54", text)
+
+    def test_hidden_sheets_are_left_out(self) -> None:
+        self.assertNotIn("Secret dropdown value", document_text.extract_text(".xlsx", make_xlsx()))
+
+    def test_damaged_workbook_is_not_text(self) -> None:
+        with self.assertRaises(document_text.Unreadable) as caught:
+            document_text.extract_text(".xlsx", b"PK not a workbook")
+        self.assertEqual(caught.exception.reason, "not_text")
+
+
+class HtmlExtractionTests(unittest.TestCase):
+    PAGE = (
+        "<!DOCTYPE html><html><head><title>Site Board</title><style>td { color: red; }</style></head>"
+        "<body><nav><a href='#a'>Home</a></nav><h1>Status</h1>"
+        "<table><tr><th>Site</th><th>Status</th></tr><tr><td>Eastgate</td><td><b>Limited</b> Access</td></tr></table>"
+        "<p>Counter open until 4:00&nbsp;PM &amp; later on Fridays.</p>"
+        "<script>const fake = 'Eastgate is Condemned';</script></body></html>"
+    )
+
+    def test_visible_text_only_with_headings_and_table_rows(self) -> None:
+        text = document_text.extract_text(".html", self.PAGE.encode())
+
+        self.assertIn("# Site Board", text)
+        self.assertIn("# Status", text)
+        self.assertIn("Site | Status", text)
+        self.assertIn("Eastgate | Limited Access", text)
+        self.assertIn("Counter open until 4:00 PM & later on Fridays.", text)
+        self.assertNotIn("Condemned", text)
+        self.assertNotIn("color: red", text)
+
+    def test_page_with_nothing_visible_is_not_text(self) -> None:
+        with self.assertRaises(document_text.Unreadable):
+            document_text.extract_text(".html", b"<html><script>var x = 1;</script></html>")
+
+
 @unittest.skipUnless(PDF_SUPPORTED, "pypdf is not installed")
 class PdfSearchTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:

@@ -33,6 +33,16 @@ class RequirementDefaultTests(unittest.TestCase):
         # A real subtraction is still arithmetic.
         self.check("What is 2025 - 2019?", required=["calculator"], grounded=False)
 
+    def test_product_codes_and_order_numbers_are_not_arithmetic(self) -> None:
+        search = ["read_only_file_search"]
+        self.check("Who supplies the 12-speed cassette 10-51T?", required=search, grounded=True)
+        self.check("What is the total cost of PO #BCS-2026-041?", required=search, grounded=True)
+        self.check("Which site stocks the front hub 12x100?", required=search, grounded=True)
+        self.check("What is the price of tube 700x28-35?", required=search, grounded=True)
+        # Spaced or digit-only arithmetic is still arithmetic.
+        self.check("What is 3 x 4?", required=["calculator"], grounded=False)
+        self.check("Compute 120-45", required=["calculator"], grounded=False)
+
     def test_combining_document_quantities_needs_search_then_calculator(self) -> None:
         both = ["read_only_file_search", "calculator"]
         self.check("How many samples did Atlas and Beacon process combined?", required=both, grounded=True)

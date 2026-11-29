@@ -30,6 +30,22 @@ class AnswerKeyScoringTests(unittest.TestCase):
         self.assertTrue(is_correct(ITEM, "There were 14,235 packets."))
         self.assertFalse(is_correct(ITEM, "There were 8,735 packets."))
 
+    def test_a_number_must_match_whole_not_inside_a_longer_one(self) -> None:
+        item = {"id": 5, "category": "t", "question": "q", "answer": "15", "accept": []}
+        self.assertFalse(is_correct(item, "Nothing mentions the strobe 150lm."))
+        self.assertFalse(is_correct(item, "The level is 15.5."))
+        self.assertTrue(is_correct(item, "The reorder level is 15."))
+        self.assertTrue(is_correct(item, "It costs $15.00."))
+
+    def test_list_answer_needs_every_item_in_any_order(self) -> None:
+        item = {"id": 10, "category": "t", "question": "q", "answer": "A, B",
+                "all_of": ["Helmet mount", "CO2 inflator"]}
+        self.assertTrue(is_correct(item, "The CO2 inflator and the helmet mount."))
+        self.assertFalse(is_correct(item, "Only the helmet mount."))
+
+    def test_none_of_the_documents_contain_is_an_absence_answer(self) -> None:
+        self.assertTrue(is_correct(ABSENT, "None of the documents contain a street address."))
+
     def test_passages_shown_in_place_of_an_answer_never_count(self) -> None:
         self.assertFalse(is_correct(ITEM, FALLBACK_NOTE + "\n\n14,235 sealed packets"))
 

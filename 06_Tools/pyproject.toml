@@ -13,8 +13,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Without pypdf, PDFs are reported as an unsupported type; Word files need nothing extra.
+# Without these, PDFs and Excel workbooks are reported as an unsupported type.
+# Word and HTML files need nothing extra.
 pdf = ["pypdf>=5,<7"]
+xlsx = ["openpyxl>=3.1,<4"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}

@@ -8,6 +8,7 @@ from .evaluator import (
     contains_uncertainty_statement,
     stated_absence_evidence,
     strip_uncertainty_sentences,
+    missing_quantity,
     unfinished_total,
     unverified_absence,
 )
@@ -22,6 +23,7 @@ __all__ = [
     "contains_uncertainty_statement",
     "stated_absence_evidence",
     "strip_uncertainty_sentences",
+    "missing_quantity",
     "unfinished_total",
     "unverified_absence",
 ]

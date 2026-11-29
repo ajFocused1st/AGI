@@ -48,6 +48,7 @@ from agi_evaluation import (
     EvaluationExpectations,
     RuleBasedEvaluator,
     contains_uncertainty_statement,
+    missing_quantity,
     stated_absence_evidence,
     unfinished_total,
     unverified_absence,
@@ -1333,6 +1334,27 @@ class AgentRuntime:
             if evaluation.verdict == EvaluationVerdict.PASSED and asks_documents
             else None
         )
+        if (
+            parts is None
+            and evaluation.verdict == EvaluationVerdict.PASSED
+            and asks_documents
+            and missing_quantity(state.request.goal, state.answer_text)
+        ):
+            evaluation = evaluation.model_copy(
+                update={
+                    "verdict": EvaluationVerdict.PARTIAL,
+                    "rule_based_checks": [
+                        *evaluation.rule_based_checks,
+                        RuleBasedCheck(
+                            name="answers_the_question",
+                            passed=False,
+                            score=0.0,
+                            weight=0.0,
+                            details="The question asks how many or how much; the answer gives no quantity.",
+                        ),
+                    ],
+                }
+            )
         if parts is not None:
             evaluation = evaluation.model_copy(
                 update={

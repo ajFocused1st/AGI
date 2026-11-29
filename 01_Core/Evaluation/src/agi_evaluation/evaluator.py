@@ -892,6 +892,27 @@ def unfinished_total(goal: str, answer: str) -> list[str] | None:
     return numbers
 
 
+_ASKS_FOR_QUANTITY = re.compile(r"\bhow (many|much)\b", re.IGNORECASE)
+_QUANTITY_WORDS = re.compile(r"\b(no|none|dozen|hundred|thousand|million|billion)\b", re.IGNORECASE)
+
+
+def missing_quantity(goal: str, answer: str) -> bool:
+    """Whether a "how many" or "how much" question was answered without any quantity.
+
+    "How many Brakes items are stored at the annex?" answered "the evidence lists the
+    Brakes items stored there" cites the right rows but never says how many. Citation
+    labels ("lines 14-16") are not quantities; "none" and "no items" are. An answer that
+    says the figure is not available is left to the absence checks.
+    """
+
+    if not _ASKS_FOR_QUANTITY.search(goal):
+        return False
+    prose = _strip_rendered_citations(answer)
+    if contains_uncertainty_statement(prose):
+        return False
+    return not (_numbers_in_text(prose) or _NUMBER_WORD.search(prose) or _QUANTITY_WORDS.search(prose))
+
+
 def _canonical_number(value: Decimal) -> str:
     return format(value, "f").rstrip("0").rstrip(".") if "." in format(value, "f") else format(value, "f")
 

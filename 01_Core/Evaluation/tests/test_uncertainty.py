@@ -425,6 +425,18 @@ class UnverifiedAbsenceTests(unittest.TestCase):
         other = "The Archive does not publish the precise collection coordinates of sensitive source sites."
         self.assertIsNotNone(self._absence(goal, answer, other))
 
+    def test_how_many_answered_without_a_quantity(self) -> None:
+        from agi_evaluation import missing_quantity
+
+        goal = "How many Brakes items are stored at Eastgate Annex?"
+        cited = "The evidence lists the Brakes items stored at Eastgate Annex. [stock.xlsx (lines 14-16)]"
+        self.assertTrue(missing_quantity(goal, cited))  # line numbers are not a quantity
+        self.assertFalse(missing_quantity(goal, "Five Brakes items are stored there."))
+        self.assertFalse(missing_quantity(goal, "There are 5 such items."))
+        self.assertFalse(missing_quantity(goal, "No Brakes items are stored there."))
+        self.assertFalse(missing_quantity(goal, "The documents do not state how many items are stored."))
+        self.assertFalse(missing_quantity("Which site stocks the hub?", "The Northridge Outlet."))
+
     def test_a_total_answered_with_only_its_parts_is_unfinished(self) -> None:
         from agi_evaluation import unfinished_total
 

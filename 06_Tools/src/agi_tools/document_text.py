@@ -1,4 +1,4 @@
-"""Plain text from PDF and Word documents, so the search and reader can use them.
+"""Plain text from PDF, Word, Excel and HTML documents, so the search and reader can use them.
 
 Extraction is slow for a large PDF (a 700-page textbook takes ~25 s), so results are kept
 in memory for the process and, when a cache folder is configured, on disk keyed by the
@@ -9,11 +9,19 @@ lines repeated at the top or bottom of many pages (running headers, page footers
 dropped, and each page starts with a ``[Page N]`` line (N is the PDF viewer's page
 number) so answers can cite a page. A PDF with no text layer (a scan) is reported, never
 guessed at: reading it needs OCR.
+
+Spreadsheets (openpyxl, optional) become one line per row that repeats the column names
+("Row 7 | Item Code: BRK-101 | Unit Price: $34.50"), so a passage cut from the middle of a
+table still says what each value is. Hidden sheets are skipped. HTML keeps only what a
+reader sees: no scripts, styles or markup; headings become "#" lines and table rows
+become "cell | cell" lines.
 """
 
 from __future__ import annotations
 
+import datetime as _dt
 import hashlib
+import html.parser
 import io
 import json
 import logging
@@ -30,14 +38,29 @@ try:  # Optional: without pypdf, PDFs are reported as an unsupported type.
 except ImportError:  # pragma: no cover - depends on the environment
     pypdf = None  # type: ignore[assignment]
 
+try:  # Optional: without openpyxl, Excel workbooks are reported as an unsupported type.
+    import openpyxl
+except ImportError:  # pragma: no cover - depends on the environment
+    openpyxl = None  # type: ignore[assignment]
+
 PDF_SUPPORTED = pypdf is not None
-EXTRACTED_EXTENSIONS = frozenset({".docx", *({".pdf"} if PDF_SUPPORTED else set())})
+XLSX_SUPPORTED = openpyxl is not None
+EXTRACTED_EXTENSIONS = frozenset(
+    {
+        ".docx",
+        ".htm",
+        ".html",
+        *({".pdf"} if PDF_SUPPORTED else set()),
+        *({".xlsx"} if XLSX_SUPPORTED else set()),
+    }
+)
 
 # Bounds on what one document may expand to.
 MAX_DOCUMENT_BYTES = 104_857_600  # 100 MB on disk
 MAX_EXTRACTED_CHARS = 8_000_000
 MAX_PDF_PAGES = 3_000
 MAX_DOCX_XML_BYTES = 52_428_800  # uncompressed word/document.xml
+MAX_SHEET_CELLS = 2_000_000  # cells scanned per workbook, empty ones included
 _CACHE_VERSION = 1
 _MEMORY_SLOTS = 16
 
@@ -147,6 +170,10 @@ def extract_text(suffix: str, raw: bytes) -> str:
         return _pdf_text(raw)
     if suffix == ".docx":
         return _docx_text(raw)
+    if suffix == ".xlsx" and XLSX_SUPPORTED:
+        return _xlsx_text(raw)
+    if suffix in (".htm", ".html"):
+        return _html_text(raw)
     raise Unreadable("not_text")
 
 
@@ -275,3 +302,174 @@ def _docx_paragraph(paragraph: ElementTree.Element) -> str:
         depth = int(level) if level.isdigit() else 1
         return "#" * min(max(depth, 1), 6) + " " + text.strip()
     return text
+
+
+# --- Excel (.xlsx) -----------------------------------------------------------------
+
+
+def _xlsx_text(raw: bytes) -> str:
+    try:
+        workbook = openpyxl.load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+    except Exception as exc:  # damaged or not really a workbook
+        raise Unreadable("not_text") from exc
+    lines: list[str] = []
+    scanned = 0
+    try:
+        for sheet in workbook.worksheets:
+            if sheet.sheet_state != "visible":
+                continue  # hidden sheets hold dropdown lists and helper data, not content
+            rows: list[tuple[int, list[tuple[int, str]]]] = []
+            for number, values in enumerate(sheet.iter_rows(values_only=True), start=1):
+                scanned += len(values)
+                if scanned > MAX_SHEET_CELLS:
+                    raise Unreadable("too_large")
+                cells = [(column, _cell(value)) for column, value in enumerate(values) if _cell(value)]
+                if cells:
+                    rows.append((number, cells))
+            if rows:
+                lines.append(f"## Sheet: {sheet.title}")
+                lines.extend(_sheet_lines(rows))
+                lines.append("")
+    finally:
+        workbook.close()
+    text = "\n".join(lines).strip()
+    if len(text) > MAX_EXTRACTED_CHARS:
+        raise Unreadable("too_large")
+    if not text:
+        raise Unreadable("not_text")
+    return text + "\n"
+
+
+def _cell(value: object) -> str:
+    if value is None or value == "":
+        return ""
+    if isinstance(value, bool):
+        return "TRUE" if value else "FALSE"
+    if isinstance(value, float):
+        return str(int(value)) if value.is_integer() else repr(value)
+    if isinstance(value, _dt.datetime):
+        return value.date().isoformat() if value.time() == _dt.time() else value.isoformat(sep=" ")
+    if isinstance(value, (_dt.date, _dt.time)):
+        return value.isoformat()
+    return " / ".join(part.strip() for part in str(value).splitlines() if part.strip())
+
+
+def _is_number(text: str) -> bool:
+    return bool(re.fullmatch(r"[-+$£€]?\d[\d,]*(\.\d+)?%?", text))
+
+
+def _sheet_lines(rows: list[tuple[int, list[tuple[int, str]]]]) -> list[str]:
+    """Text above the table as plain lines, then one labelled line per table row.
+
+    The header is the first row with at least three cells, none of them numbers, that is
+    followed by another non-empty row; a title, a "Prepared by" line or a merged group
+    label above it has fewer cells.
+    """
+
+    header_index = next(
+        (
+            index
+            for index, (_, cells) in enumerate(rows[:-1])
+            if len(cells) >= 3 and not any(_is_number(text) for _, text in cells)
+        ),
+        None,
+    )
+    if header_index is None:
+        return [" | ".join(text for _, text in cells) for _, cells in rows]
+    header = dict(rows[header_index][1])
+    lines = [" | ".join(text for _, text in cells) for _, cells in rows[:header_index]]
+    lines.append("Columns: " + " | ".join(header.values()))
+    for number, cells in rows[header_index + 1 :]:
+        parts = [f"{header[column]}: {text}" if column in header else text for column, text in cells]
+        lines.append(f"Row {number} | " + " | ".join(parts))
+    return lines
+
+
+# --- HTML --------------------------------------------------------------------------
+
+_HIDDEN_HTML = frozenset({"script", "style", "noscript", "template", "svg", "head"})
+_BLOCK_HTML = frozenset(
+    {
+        "address", "article", "aside", "blockquote", "br", "dd", "div", "dl", "dt", "fieldset",
+        "figcaption", "figure", "footer", "form", "header", "hr", "li", "main", "nav", "ol", "p",
+        "pre", "section", "table", "tbody", "thead", "tfoot", "ul",
+    }
+)
+
+
+class _VisibleText(html.parser.HTMLParser):
+    """Collects the text a reader sees, line by line."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.lines: list[str] = []
+        self._current: list[str] = []
+        self._hidden = 0
+        self._title: list[str] | None = None
+        self._cells_in_row = 0
+
+    def _break(self) -> None:
+        line = " ".join("".join(self._current).split())
+        if line:
+            self.lines.append(line)
+        self._current = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "title":
+            self._title = []
+        elif tag in _HIDDEN_HTML:
+            self._hidden += 1
+        elif tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+            self._break()
+            self._current.append("#" * int(tag[1]) + " ")
+        elif tag == "tr":
+            self._break()
+            self._cells_in_row = 0
+        elif tag in {"td", "th"}:
+            if self._cells_in_row:
+                self._current.append(" | ")
+            self._cells_in_row += 1
+        elif tag in _BLOCK_HTML:
+            self._break()
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "title" and self._title is not None:
+            title = " ".join("".join(self._title).split())
+            if title:
+                self.lines.insert(0, f"# {title}")
+            self._title = None
+        elif tag in _HIDDEN_HTML:
+            self._hidden = max(self._hidden - 1, 0)
+        elif tag in {"h1", "h2", "h3", "h4", "h5", "h6", "tr"} or tag in _BLOCK_HTML:
+            self._break()
+
+    def handle_data(self, data: str) -> None:
+        if self._title is not None:
+            self._title.append(data)
+        elif not self._hidden:
+            self._current.append(data)
+
+    def close(self) -> None:
+        super().close()
+        self._break()
+
+
+def _html_text(raw: bytes) -> str:
+    try:
+        source = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        source = raw.decode("cp1252", errors="replace")
+    parser = _VisibleText()
+    try:
+        parser.feed(source)
+        parser.close()
+    except Exception as exc:  # html.parser is lenient; this is only a safety net
+        raise Unreadable("not_text") from exc
+    # A page title repeated as the first heading is kept once.
+    lines = [line for index, line in enumerate(parser.lines) if index == 0 or line != parser.lines[index - 1]]
+    text = "\n".join(lines).strip()
+    if len(text) > MAX_EXTRACTED_CHARS:
+        raise Unreadable("too_large")
+    if not text:
+        raise Unreadable("not_text")
+    return text + "\n"

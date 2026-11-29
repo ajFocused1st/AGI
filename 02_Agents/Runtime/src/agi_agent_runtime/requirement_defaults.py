@@ -13,7 +13,7 @@ from collections.abc import Collection
 
 from agi_contracts import TaskRequirements
 
-INFERRED_POLICY_VERSION = "task-requirements.inferred-v2"
+INFERRED_POLICY_VERSION = "task-requirements.inferred-v3"
 SEARCH_TOOL = "read_only_file_search"
 CALCULATOR_TOOL = "calculator"
 
@@ -34,6 +34,10 @@ _NOT_ARITHMETIC = re.compile(
     r"|\b(lines?|pages?|pp?\.|sections?|chapters?|paragraphs?|figures?|tables?)\s+\d+\s*[-–]\s*\d+",
     re.IGNORECASE,
 )
+# Product codes, sizes and order numbers: one token mixing digits with letters or "#"
+# ("10-51T", "12x100", "IS42/52", "#BCS-2026-041"). Not arithmetic. Spaced arithmetic
+# ("12 - 5", "3 x 4") and digit-only expressions ("3*4") are left to the arithmetic check.
+_IDENTIFIER = re.compile(r"(?<!\S)(?=\S*\d)(?=\S*[A-Za-z#])\S+")
 # Questions that combine quantities the documents hold: the operands must be found
 # first, then computed, so both a search and the calculator are needed.
 _DOCUMENT_ARITHMETIC = re.compile(
@@ -65,8 +69,9 @@ def infer_task_requirements(goal: str, allowed_tools: Collection[str]) -> TaskRe
     )
     required: list[str] = []
     grounded = False
-    # Dates and cited ranges are blanked so "2023-04-09" is not read as a subtraction.
-    arithmetic_text = _NOT_ARITHMETIC.sub(" ", goal)
+    # Dates, cited ranges and codes are blanked so "2023-04-09" or "#BCS-2026-041" is not
+    # read as a subtraction.
+    arithmetic_text = _IDENTIFIER.sub(" ", _NOT_ARITHMETIC.sub(" ", goal))
     if _PLAN_ONLY.search(goal):
         pass  # A plan request needs no tools or evidence.
     elif (
