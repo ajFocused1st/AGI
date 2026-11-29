@@ -12,6 +12,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 WORKSPACE_ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 sys.path.insert(0, str(WORKSPACE_ROOT / "01_Core" / "Contracts" / "src"))
+sys.path.insert(0, str(WORKSPACE_ROOT / "07_Models" / "Adapters" / "Ollama" / "src"))
 
 from agi_contracts import MessageRole, ModelMessage, ModelRequest  # noqa: E402
 from agi_runpod import HttpResponse, RunPodAdapter, RunPodConfig  # noqa: E402
@@ -101,6 +102,39 @@ class RunPodAdapterTests(unittest.TestCase):
         with self.assertRaises(RunPodRequestError):
             asyncio.run(RunPodAdapter(config(), transport=transport).generate(model_request))
         self.assertEqual(transport.calls, [])
+
+
+    def test_same_schema_repairs_as_the_local_adapter(self) -> None:
+        # An echoed extra key is dropped where the schema forbids extras, as Ollama's does.
+        transport = FakeTransport([response('{"answer":"grounded","question":"echo"}')])
+        result = asyncio.run(RunPodAdapter(config(), transport=transport).generate(request_for()))
+        self.assertEqual(result.structured_output, {"answer": "grounded"})
+        self.assertEqual(len(transport.calls), 1)
+        self.assertTrue(result.raw_metadata["structured_output"]["coercions"])
+
+    def test_server_without_json_schema_falls_back_to_json_mode(self) -> None:
+        rejected = HttpResponse(
+            400, b'{"error":{"message":"response_format json_schema is not supported"}}', {}
+        )
+        transport = FakeTransport(
+            [rejected, response('{"answer":"first"}'), response('{"answer":"second"}')]
+        )
+        adapter = RunPodAdapter(config(), transport=transport)
+        first = asyncio.run(adapter.generate(request_for()))
+        second = asyncio.run(adapter.generate(request_for()))
+        self.assertEqual(first.structured_output, {"answer": "first"})
+        self.assertTrue(first.raw_metadata["structured_output"]["schema_mode_fallback"])
+        self.assertEqual(transport.calls[0]["payload"]["response_format"]["type"], "json_schema")
+        self.assertEqual(transport.calls[1]["payload"]["response_format"], {"type": "json_object"})
+        # Remembered: the next request goes straight to JSON mode.
+        self.assertEqual(transport.calls[2]["payload"]["response_format"], {"type": "json_object"})
+        self.assertEqual(second.structured_output, {"answer": "second"})
+
+    def test_other_bad_requests_are_not_retried_in_json_mode(self) -> None:
+        transport = FakeTransport([HttpResponse(400, b'{"error":{"message":"max_tokens too large"}}', {})])
+        with self.assertRaises(RunPodHTTPError):
+            asyncio.run(RunPodAdapter(config(), transport=transport).generate(request_for()))
+        self.assertEqual(len(transport.calls), 1)
 
 
 if __name__ == "__main__":

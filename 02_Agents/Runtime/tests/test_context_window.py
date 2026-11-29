@@ -6,11 +6,23 @@ from a partial prompt; the host fits ``max_tokens`` to the room left, or refuses
 
 from __future__ import annotations
 
+import tempfile
 import unittest
+from pathlib import Path
 
-from agi_agent_runtime import BudgetExceeded, BudgetGovernor, ReasoningTier, get_routing_policy
+from agi_agent_runtime import (
+    AgentRuntime,
+    AtomicJsonRunStore,
+    BudgetExceeded,
+    BudgetGovernor,
+    ReasoningTier,
+    get_routing_policy,
+)
 from agi_agent_runtime.runtime import _model_telemetry
-from agi_contracts import ModelMessage, ModelRequest
+from agi_contracts import AgentProfile, AgentRequest, ModelMessage, ModelRequest
+from agi_evaluation import RuleBasedEvaluator
+from agi_ollama import ScriptedModelAdapter, ScriptedReply
+from agi_tools import ToolRegistry
 
 
 def _request(prompt_chars: int, max_tokens: int) -> ModelRequest:
@@ -94,6 +106,40 @@ class InferenceTimingTests(unittest.TestCase):
         assert telemetry is not None
         self.assertEqual(telemetry["latency_ms"], 812.5)
         self.assertNotIn("output_cut_off", telemetry)
+
+
+class ConfiguredCallSettingsTests(unittest.IsolatedAsyncioTestCase):
+    """The config's temperature and max_tokens are the values every model call uses."""
+
+    async def test_configured_temperature_and_reply_ceiling_reach_every_call(self) -> None:
+        adapter = ScriptedModelAdapter(
+            [
+                ScriptedReply(content="", structured_output={"steps": [{"description": "Answer"}], "tool_calls": []}),
+                ScriptedReply(content="", structured_output={"answer": "Hello."}),
+            ]
+        )
+        with tempfile.TemporaryDirectory() as logs:
+            runtime = AgentRuntime(
+                model_adapter=adapter,
+                tool_executor=ToolRegistry(),
+                evaluator=RuleBasedEvaluator(),
+                run_store=AtomicJsonRunStore(Path(logs) / "logs"),
+                enable_model_critique=False,
+                temperature=0.1,
+                max_output_tokens=1200,
+            )
+            await runtime.run(
+                AgentRequest(goal="Say hello.", agent_profile_id="researcher"),
+                AgentProfile(id="researcher", description="config probe", model="scripted"),
+            )
+
+        self.assertGreaterEqual(len(adapter.requests), 2)
+        for request in adapter.requests:
+            with self.subTest(phase=request.metadata.get("phase")):
+                self.assertEqual(request.temperature, 0.1)
+                self.assertLessEqual(request.max_tokens, 1200)
+        # The plan step asks for 2,048 and is held to the configured 1,200.
+        self.assertEqual(adapter.requests[0].max_tokens, 1200)
 
 
 if __name__ == "__main__":

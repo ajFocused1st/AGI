@@ -10,6 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "agi-contracts>=0.1.0,<0.2.0",
+    "agi-ollama>=0.1.0,<0.2.0",
     "jsonschema>=4.23,<5",
     "pydantic>=2.8,<3",
 ]

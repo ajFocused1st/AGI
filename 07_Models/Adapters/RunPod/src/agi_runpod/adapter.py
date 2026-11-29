@@ -10,8 +10,12 @@ from time import perf_counter
 from typing import Any
 
 from agi_contracts import ModelRequest, ModelResponse, ModelUsage
+# The same schema-driven repairs as the local adapter, so a comparison between the two
+# providers measures the models, not two different parsers.
+from agi_ollama.adapter import parse_structured_output
+from agi_ollama.errors import OllamaResponseValidationError
 from jsonschema import Draft202012Validator
-from jsonschema.exceptions import SchemaError, ValidationError
+from jsonschema.exceptions import SchemaError
 
 from .config import RunPodConfig
 from .errors import (
@@ -32,6 +36,8 @@ class RunPodAdapter:
         self._config = config
         self._transport = transport or UrllibHttpTransport()
         self._sleeper = sleeper
+        # Cleared when the server rejects json_schema; plain JSON mode is used from then on.
+        self._schema_format_supported = True
 
     @property
     def config(self) -> RunPodConfig:
@@ -41,12 +47,21 @@ class RunPodAdapter:
         payload = self._build_payload(request)
         for validation_attempt in range(self._config.structured_output_retries + 1):
             started = perf_counter()
-            response = await self._post_with_retries(payload)
+            schema_mode_fallback = False
+            try:
+                response = await self._post_with_retries(payload)
+            except RunPodHTTPError as exc:
+                if request.response_schema is None or not _is_schema_format_rejection(exc):
+                    raise
+                self._schema_format_supported = False
+                payload = self._build_payload(request)
+                schema_mode_fallback = True
+                response = await self._post_with_retries(payload)
             latency_ms = (perf_counter() - started) * 1000
             try:
                 return self._parse_success(
                     request, response, latency_ms=latency_ms,
-                    attempt=validation_attempt,
+                    attempt=validation_attempt, schema_mode_fallback=schema_mode_fallback,
                 )
             except RunPodResponseValidationError as exc:
                 if request.response_schema is None or validation_attempt >= self._config.structured_output_retries:
@@ -109,10 +124,14 @@ class RunPodAdapter:
             payload["seed"] = request.seed
         if request.response_schema is not None:
             _schema_validator(request.response_schema)
-            payload["response_format"] = {
-                "type": "json_schema",
-                "json_schema": {"name": "agi_response", "strict": True, "schema": request.response_schema},
-            }
+            payload["response_format"] = (
+                {
+                    "type": "json_schema",
+                    "json_schema": {"name": "agi_response", "strict": True, "schema": request.response_schema},
+                }
+                if self._schema_format_supported
+                else {"type": "json_object"}
+            )
             messages.insert(0, _json_instruction(request.response_schema))
             if corrective_error is not None:
                 messages.append({
@@ -133,7 +152,10 @@ class RunPodAdapter:
         return RunPodHTTPError(response.status_code, http_status_category(response.status_code), detail)
 
     @staticmethod
-    def _parse_success(request: ModelRequest, response: HttpResponse, *, latency_ms: float, attempt: int) -> ModelResponse:
+    def _parse_success(
+        request: ModelRequest, response: HttpResponse, *, latency_ms: float, attempt: int,
+        schema_mode_fallback: bool = False,
+    ) -> ModelResponse:
         try:
             decoded = _strict_loads(response.body.decode("utf-8"))
             choice = decoded["choices"][0]
@@ -144,8 +166,9 @@ class RunPodAdapter:
         if not isinstance(decoded, dict) or not isinstance(choice, dict) or not isinstance(message, dict) or not isinstance(content, str):
             raise RunPodProtocolError("RunPod returned invalid response field types")
         structured = None
+        coercions: list[str] = []
         if request.response_schema is not None:
-            structured = _validate_output(content, request.response_schema)
+            structured, coercions = _validate_output(content, request.response_schema)
         usage_raw = decoded.get("usage") if isinstance(decoded.get("usage"), dict) else {}
         usage = ModelUsage(
             input_tokens=_optional_nonnegative_int(usage_raw.get("prompt_tokens")),
@@ -157,7 +180,9 @@ class RunPodAdapter:
             "provider": "runpod", "latency_ms": latency_ms,
             "finish_reason": choice.get("finish_reason"),
             "http_status_category": http_status_category(response.status_code),
-            "structured_output": structured_output_telemetry(attempt, valid=True),
+            "structured_output": structured_output_telemetry(
+                attempt, valid=True, coercions=coercions, schema_mode_fallback=schema_mode_fallback,
+            ),
         }
         if native_calls:
             metadata["untrusted_tool_call_drafts"] = native_calls
@@ -169,19 +194,24 @@ class RunPodAdapter:
         )
 
 
-def _validate_output(content: str, schema: Mapping[str, Any]) -> dict[str, Any]:
+def _validate_output(content: str, schema: Mapping[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """Strict JSON plus the shared schema-driven coercions; the changes go to telemetry."""
+
+    _schema_validator(schema)
     try:
-        parsed = _strict_loads(content)
-    except (json.JSONDecodeError, ValueError) as exc:
-        raise RunPodResponseValidationError("Model output was not strict JSON") from exc
-    if not isinstance(parsed, dict):
-        raise RunPodResponseValidationError("Structured output must be an object")
-    try:
-        _schema_validator(schema).validate(parsed)
-    except ValidationError as exc:
-        path = ".".join(str(part) for part in exc.absolute_path) or "<root>"
-        raise RunPodResponseValidationError(f"Structured output failed schema validation at {path}") from exc
-    return parsed
+        return parse_structured_output(content, schema)
+    except OllamaResponseValidationError as exc:
+        raise RunPodResponseValidationError(str(exc)) from exc
+
+
+def _is_schema_format_rejection(error: RunPodHTTPError) -> bool:
+    """A 400 naming the structured-output format: the server does not take json_schema."""
+
+    detail = str(error).lower()
+    return error.status_code == 400 and any(
+        marker in detail
+        for marker in ("json_schema", "response_format", "guided_json", "guided decoding")
+    )
 
 
 def _schema_validator(schema: Mapping[str, Any]) -> Draft202012Validator:

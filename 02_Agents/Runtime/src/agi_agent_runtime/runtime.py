@@ -172,6 +172,8 @@ class AgentRuntime:
         routing_policy: RoutingPolicy | ReasoningTier | str | None = None,
         host_plan_search_questions: bool = False,
         context_tokens: int | None = None,
+        temperature: float = 0.0,
+        max_output_tokens: int | None = None,
     ) -> None:
         self._model = model_adapter
         self._tools = tool_executor
@@ -183,11 +185,20 @@ class AgentRuntime:
         self._host_plan_search_questions = host_plan_search_questions
         # The model's context window, so no call is sent that the provider would cut.
         self._context_tokens = context_tokens
+        # The configured sampling temperature and per-call reply ceiling: each step asks
+        # for its own reply limit, never above the ceiling the adapter accepts.
+        self._temperature = temperature
+        self._max_output_tokens = max_output_tokens
         self._routing_policy = (
             routing_policy
             if isinstance(routing_policy, RoutingPolicy)
             else get_routing_policy(routing_policy or ReasoningTier.STANDARD)
         )
+
+    def _reply_limit(self, step_limit: int) -> int:
+        if self._max_output_tokens is None:
+            return step_limit
+        return min(step_limit, self._max_output_tokens)
 
     @property
     def routing_policy(self) -> RoutingPolicy:
@@ -706,8 +717,8 @@ class AgentRuntime:
                 ),
             ],
             response_schema=FollowUpDraft.model_json_schema(),
-            temperature=0,
-            max_tokens=1024,
+            temperature=self._temperature,
+            max_tokens=self._reply_limit(1024),
             metadata={"phase": "observe", "run_id": str(state.run_id)},
         )
         model_request = state.governor.reserve_model_request("observe", model_request)
@@ -1473,8 +1484,8 @@ class AgentRuntime:
                 ),
             ],
             response_schema=PlanDraft.model_json_schema(),
-            temperature=0,
-            max_tokens=2048,
+            temperature=self._temperature,
+            max_tokens=self._reply_limit(2048),
             metadata={
                 "phase": "plan_correction" if correction is not None else "plan",
                 "run_id": str(run_id),
@@ -1843,8 +1854,8 @@ class AgentRuntime:
                 ),
             ],
             response_schema=ToolCallDraft.model_json_schema(),
-            temperature=0,
-            max_tokens=1024,
+            temperature=self._temperature,
+            max_tokens=self._reply_limit(1024),
             metadata={"phase": "tool_argument_repair", "run_id": str(run_id)},
         )
         request = governor.reserve_model_request("tool_argument_repair", request)
@@ -1927,8 +1938,8 @@ class AgentRuntime:
                 ),
             ],
             response_schema=AnswerDraft.model_json_schema(),
-            temperature=0,
-            max_tokens=4096,
+            temperature=self._temperature,
+            max_tokens=self._reply_limit(4096),
             metadata={
                 "phase": phase,
                 "run_id": str(run_id),
@@ -1993,8 +2004,8 @@ class AgentRuntime:
                 ),
             ],
             response_schema=CritiqueDraft.model_json_schema(),
-            temperature=0,
-            max_tokens=1024,
+            temperature=self._temperature,
+            max_tokens=self._reply_limit(1024),
             metadata={"phase": "critique", "run_id": str(run_id)},
         )
         try:

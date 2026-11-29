@@ -48,7 +48,7 @@ def build_engine(settings: ProjectSettings) -> OperatorResearchEngine:
                 allowed_models=(model_name,),
                 timeout_seconds=settings.ollama.timeout_seconds,
                 max_retries=settings.ollama.max_retries,
-                max_tokens_per_request=max(settings.ollama.max_tokens, 4096),
+                max_tokens_per_request=settings.ollama.max_tokens,
                 think=routing_policy.native_thinking,
                 context_tokens=settings.ollama.context_tokens,
             )
@@ -65,11 +65,12 @@ def build_engine(settings: ProjectSettings) -> OperatorResearchEngine:
                 model=model_name,
                 timeout_seconds=settings.runpod.timeout_seconds,
                 max_retries=settings.runpod.max_retries,
-                max_tokens_per_request=max(settings.runpod.max_tokens, 4096),
+                max_tokens_per_request=settings.runpod.max_tokens,
             )
         )
     else:
         raise ValueError(f"Unsupported model provider: {settings.model_provider}")
+    provider_settings = settings.ollama if settings.model_provider == "ollama" else settings.runpod
     profile = _load_profile(settings.profile_path).model_copy(update={"model": model_name})
     configured_roots = tuple(str(path) for path in settings.document_roots)
     profile_roots = tuple(str(Path(path).resolve()) for path in profile.allowed_document_roots)
@@ -115,6 +116,10 @@ def build_engine(settings: ProjectSettings) -> OperatorResearchEngine:
         host_plan_search_questions=settings.planning.host_plan_search_questions,
         # Only Ollama's window is set by this config; RunPod's is the server's own.
         context_tokens=settings.ollama.context_tokens if settings.model_provider == "ollama" else None,
+        # The configured values are the ones used: no step sends a larger reply limit
+        # or a different temperature than the config names.
+        temperature=provider_settings.temperature,
+        max_output_tokens=provider_settings.max_tokens,
     )
     run_host_precheck(
         policy=routing_policy,
