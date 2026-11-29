@@ -1,11 +1,18 @@
 from __future__ import annotations
 
+import contextlib
+import io
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from agi_agent_runtime.runtime import FALLBACK_NOTE
 
 from operator_research_engine.answer_key import (
+    Dataset,
     across_runs,
+    check,
     is_correct,
     load_dataset,
     score,
@@ -53,6 +60,60 @@ class AnswerKeyScoringTests(unittest.TestCase):
         self.assertEqual(len(dataset.key), 40)
         self.assertTrue(dataset.profile.exists())
         self.assertEqual(len(list(dataset.documents.glob("*.txt"))), 3)
+
+    def test_bramble_dataset_has_its_documents_and_profile(self) -> None:
+        dataset = load_dataset("bramble_v1")
+        self.assertEqual(len(dataset.key), 30)
+        self.assertTrue(dataset.profile.exists())
+        names = {path.name for path in dataset.documents.iterdir()}
+        self.assertEqual(
+            names,
+            {"inventory_2026.xlsx", "operations_memo.txt", "site_status.html", "supplier_emails.txt"},
+        )
+
+
+class AnswerKeyCheckTests(unittest.TestCase):
+    """The key checker reads spreadsheet cells and visible HTML text, and catches mistakes."""
+
+    def check_quotes(self, sources: list[dict]) -> tuple[int, str]:
+        import openpyxl
+
+        with tempfile.TemporaryDirectory() as folder:
+            documents = Path(folder) / "documents"
+            documents.mkdir()
+            workbook = openpyxl.Workbook()
+            workbook.active.title = "Items"
+            workbook["Items"]["F7"] = "$34.50"
+            workbook["Items"]["G7"] = 42.0
+            workbook.save(documents / "stock.xlsx")
+            (documents / "page.html").write_text(
+                "<p>Eastgate is <b>Limited Access</b>.</p><script>s = 'Condemned';</script>",
+                encoding="utf-8",
+            )
+            item = {"id": 1, "category": "t", "question": "q", "answer": "a", "sources": sources}
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                problems = check(Dataset(name="probe", root=Path(folder), key=[item]))
+            return problems, output.getvalue()
+
+    def test_matching_cells_and_visible_text_pass(self) -> None:
+        problems, _ = self.check_quotes([
+            {"file": "stock.xlsx", "location": "Items!F7", "quote": "$34.50"},
+            {"file": "stock.xlsx", "location": "Items!G7", "quote": "42"},
+            {"file": "page.html", "quote": "Eastgate is Limited Access."},
+        ])
+        self.assertEqual(problems, 0)
+
+    def test_wrong_cell_value_is_reported(self) -> None:
+        problems, output = self.check_quotes([
+            {"file": "stock.xlsx", "location": "Items!F7", "quote": "$38.00"},
+        ])
+        self.assertEqual(problems, 1)
+        self.assertIn("Items!F7 holds '$34.50'", output)
+
+    def test_quote_found_only_inside_a_script_is_reported(self) -> None:
+        problems, _ = self.check_quotes([{"file": "page.html", "quote": "Condemned"}])
+        self.assertEqual(problems, 1)
 
 
 if __name__ == "__main__":

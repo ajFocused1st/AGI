@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import html
 import json
 import re
 import sys
@@ -97,24 +98,86 @@ def load_dataset(name: str) -> Dataset:
     return Dataset(name=name, root=root, key=load_key(root / "answer_key.jsonl"))
 
 
+_SCRIPT_OR_STYLE = re.compile(r"(?is)<(script|style)\b[^>]*>.*?</\1\s*>")
+# Tags that start a new line of text; any other tag (<b>, <span>, <a>) joins text directly.
+_BLOCK_TAG = re.compile(
+    r"(?i)</?(p|div|br|li|ul|ol|tr|td|th|table|thead|tbody|h[1-6]|nav|main|footer|header|section)\b[^>]*>"
+)
+_TAG = re.compile(r"<[^>]+>")
+
+
+def _visible_html_text(source: str) -> str:
+    """What a reader sees: no markup, and nothing inside <script> or <style>."""
+    text = _BLOCK_TAG.sub("\n", _SCRIPT_OR_STYLE.sub(" ", source))
+    return html.unescape(_TAG.sub("", text))
+
+
+def _cell_text(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
+
+
+class _Workbooks:
+    """Spreadsheet cells by "Sheet!Cell", loaded on first use (openpyxl is only needed here)."""
+
+    def __init__(self, folder: Path) -> None:
+        self._folder = folder
+        self._loaded: dict[str, Any] = {}
+
+    def cell(self, file: str, location: str) -> str | None:
+        if file not in self._loaded:
+            import openpyxl  # noqa: PLC0415 - only spreadsheet keys need it
+
+            self._loaded[file] = openpyxl.load_workbook(self._folder / file, data_only=True)
+        sheet, _, cell = location.partition("!")
+        workbook = self._loaded[file]
+        if sheet not in workbook.sheetnames or not cell:
+            return None
+        return _cell_text(workbook[sheet][cell].value)
+
+
 def check(dataset: Dataset) -> int:
-    """Check the key itself: quotes appear verbatim and calculations are right."""
+    """Check the key itself: quotes appear verbatim and calculations are right.
+
+    Text quotes must appear in the file; HTML quotes in its visible text (never only in a
+    script); spreadsheet quotes must equal the cell named by ``location`` ("Sheet!B7").
+    """
     documents = {
-        path.name: normalize(path.read_text(encoding="utf-8"))
+        path.name: normalize(path.read_text(encoding="utf-8-sig"))
         for path in sorted(dataset.documents.glob("*.txt"))
     }
+    documents |= {
+        path.name: normalize(_visible_html_text(path.read_text(encoding="utf-8-sig")))
+        for path in sorted(dataset.documents.glob("*.htm*"))
+    }
+    workbooks = _Workbooks(dataset.documents)
     problems = 0
     counts: dict[str, int] = {}
     for item in dataset.key:
         category = item.get("category", "?")
         counts[category] = counts.get(category, 0) + 1
         for source in item.get("sources") or []:
-            text = documents.get(source.get("file"))
+            file = source.get("file", "")
+            quote = normalize(str(source.get("quote", "")))
+            if file.endswith(".xlsx") and (dataset.documents / file).is_file():
+                location = source.get("location", "")
+                cell = workbooks.cell(file, location)
+                if cell is None:
+                    print(f"Q{item['id']}: no cell {location!r} in {file}")
+                    problems += 1
+                elif normalize(cell) != quote:
+                    print(f"Q{item['id']}: {file} {location} holds {cell!r}, not the quoted text")
+                    problems += 1
+                continue
+            text = documents.get(file)
             if text is None:
-                print(f"Q{item['id']}: unknown file {source.get('file')!r}")
+                print(f"Q{item['id']}: unknown file {file!r}")
                 problems += 1
-            elif normalize(source.get("quote", "")) not in text:
-                print(f"Q{item['id']}: quote not found verbatim in {source['file']}")
+            elif quote not in text:
+                print(f"Q{item['id']}: quote not found verbatim in {file}")
                 problems += 1
         calculation = item.get("calculation")
         if calculation:

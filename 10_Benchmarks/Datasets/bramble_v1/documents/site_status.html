@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Bramble Cycle Supply — Facility Status Board</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f5f7f9; color: #222; }
+    nav { background: #1e3a5f; padding: 12px 24px; }
+    nav a { color: #ffffff; text-decoration: none; margin-right: 20px; font-weight: bold; }
+    main { max-width: 860px; margin: 28px auto; background: #fff; padding: 24px 32px; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+    h1 { margin-top: 0; color: #1e3a5f; }
+    table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+    th, td { border: 1px solid #d0d7de; padding: 10px 12px; text-align: left; }
+    th { background: #eaf0f6; }
+    .status-ok { color: #1a7f37; font-weight: bold; }
+    .status-warn { color: #b54708; font-weight: bold; }
+    footer { margin-top: 24px; font-size: 0.85em; color: #555; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="#status">Facility Status</a>
+    <a href="#inventory">Inventory Portal</a>
+    <a href="#transfers">Shuttle Schedule</a>
+    <a href="#safety">Inspection Logs</a>
+  </nav>
+
+  <main>
+    <h1>Bramble Cycle Supply — Site Operations Status</h1>
+    <p>Last refreshed: March 20, 2026 at 08:00 PT</p>
+
+    <table id="site-table">
+      <thead>
+        <tr>
+          <th>Site Name</th>
+          <th>Status</th>
+          <th>Manager</th>
+          <th>Last Inspection Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Westside Depot</td>
+          <td class="status-ok">Operational</td>
+          <td>Devon Okafor</td>
+          <td>2026-03-10</td>
+        </tr>
+        <tr>
+          <td>Riverfront Hub</td>
+          <td class="status-ok">Operational</td>
+          <td>Marcus Beltran</td>
+          <td>2026-03-12</td>
+        </tr>
+        <tr>
+          <td>Eastgate Annex</td>
+          <td class="status-warn">Limited Access</td>
+          <td>Mei-Ling Zhou</td>
+          <td>2026-02-28</td>
+        </tr>
+        <tr>
+          <td>Northridge Outlet</td>
+          <td class="status-ok">Operational</td>
+          <td>Gareth Owens</td>
+          <td>2026-03-05</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>Eastgate Annex remains under Limited Access while our electrical contractor awaits a replacement solenoid valve for the hydraulic leveler on Bay Door 2. Installation is scheduled for March 27, 2026, and until final safety sign-off is completed, all inbound pallet deliveries exceeding 500 pounds are temporarily rerouted to Westside Depot. Meanwhile, Riverfront Hub is preparing for peak spring dealer traffic and will extend its Saturday parts counter hours until 4:00 PM beginning April 11, 2026. All four facilities passed their Q1 fire-extinguisher and racking-anchor audits with zero critical findings, though Northridge Outlet has a minor paint-striping touch-up logged for its main loading apron during the first week of April.</p>
+
+    <footer>Internal Operations Dashboard — Bramble Cycle Supply (Portland Metro Region)</footer>
+  </main>
+
+  <script>
+    // Internal UI preview fixtures — do not display or index
+    const DEMO_FALLBACK_SITES = [
+      { site: "Harborview Vault", status: "Emergency Shutdown", manager: "Victor Vance", inspection: "2026-01-01" },
+      { site: "Eastgate Annex", status: "Condemned", manager: "Sandra Reyes", inspection: "2025-11-15" }
+    ];
+    const FAKE_COUNTER_HOURS = "Saturday counter closes at 9:30 PM";
+    function noopRefresh() { return DEMO_FALLBACK_SITES.length + FAKE_COUNTER_HOURS.length; }
+  </script>
+</body>
+</html>

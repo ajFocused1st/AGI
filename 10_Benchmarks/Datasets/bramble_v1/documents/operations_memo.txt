@@ -1,0 +1,44 @@
+﻿MEMORANDUM
+
+
+TO: All Site Managers, Warehouse Leads, and Purchasing Staff
+FROM: Hannah Kowalski, Operations Manager
+DATE: March 18, 2026
+SUBJECT: Q2 Stock Realignment, Purchasing Controls, and Spring Audit Schedule
+
+
+Team,
+
+
+Following last week's full stock export compiled by Tomas Herrera, I want to set out several operational changes taking effect over the next few weeks. Please review these updates with your site staff before the end of March so that our Q2 replenishment runs smoothly.
+
+
+1. Purchasing Approval Thresholds
+Effective immediately, any single purchase order exceeding $4,500 requires written sign-off from the Finance Director before Priya Subramanian releases it to the vendor. Standard replenishment orders under that limit remain within Purchasing's direct authority. Claire Lindholm confirmed during Monday's budget review that urgent Q2 approvals will be cleared within one business day, provided the request cites the current stock level and lead time from our inventory sheet. Please also copy Claire Lindholm on any capital-expenditure requests tied to shelving or workshop tooling.
+
+
+2. Eastgate Annex Role Change
+Because our winter overflow has cleared faster than projected, Eastgate Annex will transition out of direct-to-dealer parcel fulfillment starting April 6, 2026. From that date forward, Mei-Ling Zhou's team will operate Eastgate Annex strictly as a bulk replenishment buffer feeding Westside Depot and Riverfront Hub. High-volume consumables currently stored at Eastgate Annex—including Organic disc pad pair (BRK-103), Mineral brake fluid 250ml (BRK-107), and Butyl inner tube 700x28-35 (WHL-304)—will remain stocked there in case quantities and move out on scheduled shuttle runs.
+
+
+3. Inter-Site Transfers and Emergency Couriers
+Our regular inter-site van shuttle between Riverfront Hub and Northridge Outlet will continue running every Tuesday and Thursday morning. To prevent loading delays at Marcus Beltran's dock, each scheduled shuttle run is capped at fourteen line items unless I approve an exception in advance. If a site runs out of a fast-moving part between shuttle days, an emergency same-day courier may be dispatched, but it carries a flat $85 internal chargeback billed to the requesting site's monthly operating budget.
+
+
+4. Safety Stock and Confusable SKUs
+We had two picking errors in February where workshop orders for Centerlock rotor 160mm (BRK-101) were fulfilled with Centerlock rotor 180mm (BRK-102). Westside Depot has now separated those two bins onto different aisle levels. In addition, because Sintered brake pad set (BRK-104) is stocked across two locations, we are instituting a company-wide minimum safety stock of thirty-two units combined across all sites. When combined stock dips below thirty-two units, Purchasing should trigger an immediate reorder with Kestrel Components rather than waiting for the weekly review. Also note that Narrow-wide chainring 34T (DRV-205) is sitting just above its reorder threshold at Westside Depot; VeloForge Precision's lead time means we cannot let that item slip into backorder before the spring gravel rush.
+
+
+5. Warranty Returns Coordinator
+Starting March 23, 2026, Devon Okafor will serve as the sole coordinator for all supplier warranty returns and defective-part credits across Bramble Cycle Supply. Previously, each site logged claims directly with Beacon Cycle Lighting, Tarmac Rubber Works, or Kestrel Components, which left open credit memos unreconciled at quarter-end. Going forward, tag any defective unit—especially USB-C front headlight 800lm (ACC-501) battery claims—and route it to Westside Depot on the next shuttle for Devon to batch-process every Friday.
+
+
+6. Mid-Year Physical Cycle Count
+Our mandatory mid-year physical cycle count is scheduled for May 21, 2026, beginning at 7:00 AM sharp across all four sites. Receiving docks will remain closed to inbound freight until 1:00 PM that afternoon so counts are not distorted by live deliveries. Site managers—Devon Okafor, Marcus Beltran, Mei-Ling Zhou, and Gareth Owens—must submit signed variance sheets to Tomas Herrera no later than 5:00 PM on May 22, 2026.
+
+
+Thank you all for keeping our fulfillment accuracy high through a busy winter quarter. Reach out directly if any of these Q2 procedures create bottlenecks at your site.
+
+
+Hannah Kowalski
+Operations Manager, Bramble Cycle Supply
