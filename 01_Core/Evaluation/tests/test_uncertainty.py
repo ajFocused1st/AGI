@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from decimal import Decimal
 
 from agi_evaluation import contains_uncertainty_statement
 
@@ -436,6 +437,16 @@ class UnverifiedAbsenceTests(unittest.TestCase):
         self.assertFalse(missing_quantity(goal, "No Brakes items are stored there."))
         self.assertFalse(missing_quantity(goal, "The documents do not state how many items are stored."))
         self.assertFalse(missing_quantity("Which site stocks the hub?", "The Northridge Outlet."))
+        # A price at the end of the sentence is a quantity.
+        self.assertFalse(missing_quantity("How much does the handlebar cost?", "It costs $68.00."))
+
+    def test_one_number_in_several_written_forms(self) -> None:
+        from agi_evaluation.evaluator import _numbers_for_support, _numbers_in_text
+
+        # The calculator returns 456.0 for 3.8 * 120; the answer says $456.
+        self.assertEqual(_numbers_for_support("3.8 * 120 = 456.0"), {"3.8", "120", "456"})
+        self.assertEqual(_numbers_for_support("It costs $68.00 or 34.50."), {"68", "34.5"})
+        self.assertIn(Decimal("68"), _numbers_in_text("It costs $68.00."))
 
     def test_a_total_answered_with_only_its_parts_is_unfinished(self) -> None:
         from agi_evaluation import unfinished_total

@@ -579,7 +579,8 @@ def _numbers_in_text(value: str) -> set[Decimal]:
     numbers: set[Decimal] = set()
     # "33,075" is one number (thousands separators), not 33 and 075.
     for match in re.finditer(
-        r"(?<![\w.,])-?(?:\d{1,3}(?:,\d{3})+(?:\.\d*)?|\d+(?:\.\d*)?|\.\d+)(?![\w.])", value
+        # A full stop after a number ends the sentence ("costs $68.00."), not the number.
+        r"(?<![\w.,])-?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?!\w|\.\d)", value
     ):
         parsed = _decimal_or_none(match.group(0).replace(",", ""))
         if parsed is not None:
@@ -833,6 +834,10 @@ def _numbers_for_support(text: str) -> set[str]:
     numbers: set[str] = set()
     for match in _STANDALONE_NUMBER.finditer(text):
         value = match.group(0).replace(",", "").rstrip(".")
+        # One form per value, so the calculator's "456.0" supports an answer's "456" and
+        # a cell's "$68.00" supports "68".
+        if "." in value:
+            value = value.rstrip("0").rstrip(".") or "0"
         if len(value.replace(".", "")) >= 2:
             numbers.add(value)
     return numbers
@@ -910,7 +915,8 @@ def missing_quantity(goal: str, answer: str) -> bool:
     prose = _strip_rendered_citations(answer)
     if contains_uncertainty_statement(prose):
         return False
-    return not (_numbers_in_text(prose) or _NUMBER_WORD.search(prose) or _QUANTITY_WORDS.search(prose))
+    # Any digit is a quantity here ("costs $68.00." included).
+    return not (re.search(r"\d", prose) or _NUMBER_WORD.search(prose) or _QUANTITY_WORDS.search(prose))
 
 
 def _canonical_number(value: Decimal) -> str:

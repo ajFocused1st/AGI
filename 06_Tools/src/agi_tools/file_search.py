@@ -27,6 +27,7 @@ from pydantic import (
 from .base import BaseTool, ToolInputError
 from .document_text import EXTRACTED_EXTENSIONS, MAX_DOCUMENT_BYTES, DocumentTextExtractor
 from .semantic import EmbeddingUnavailableError, OllamaPassageEmbedder
+from .table_rows import row_matches
 
 TEXT_EXTENSIONS = frozenset({".csv", ".json", ".md", ".rst", ".txt", ".yaml", ".yml"})
 # Text files plus documents whose text is extracted (PDF when pypdf is installed, Word).
@@ -286,7 +287,23 @@ class ReadOnlyFileSearch(BaseTool[ReadOnlyFileSearchInput, FileSearchOutput]):
             max_result_chars=self.config.max_result_chars,
             meaning=meaning if self._embedder is not None else None,
         )
-        matches = [
+        # Every table row the query pins down, ahead of the ranked passages: a count or
+        # a filtered list needs all matching rows, which the top few passages may miss.
+        table_matches = [
+            FileSearchMatch(
+                source_id=f"{document.root_label}:{document.relative_path}",
+                root_label=document.root_label,
+                relative_path=document.relative_path,
+                content_sha256=document.content_sha256,
+                line_start=found.line_start,
+                line_end=found.line_end,
+                line_number=found.line_start,
+                snippet=found.text,
+            )
+            for document in documents
+            for found in row_matches(document.lines, tool_input.query)
+        ][:effective_limit]
+        matches = table_matches + [
             FileSearchMatch(
                 source_id=f"{unit.document.root_label}:{unit.document.relative_path}",
                 root_label=unit.document.root_label,
@@ -298,7 +315,7 @@ class ReadOnlyFileSearch(BaseTool[ReadOnlyFileSearchInput, FileSearchOutput]):
                 snippet=unit.text,
                 document_title=unit.heading_text,
             )
-            for unit in ranked
+            for unit in ranked[: max(effective_limit - len(table_matches), 1)]
         ]
         return FileSearchOutput(
             query=tool_input.query,
