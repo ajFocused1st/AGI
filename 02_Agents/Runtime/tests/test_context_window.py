@@ -92,6 +92,34 @@ class ContextWindowTests(unittest.TestCase):
         with self.assertRaisesRegex(BudgetExceeded, "nearly spent"):
             governor.reserve_model_request("answer_total", _request(4000, 1024))
 
+    def test_input_check_learns_how_far_the_estimate_undercounts(self) -> None:
+        from agi_contracts import ModelUsage
+
+        governor = BudgetGovernor(self.standard)  # 16,384 input tokens per run
+        first = _request(16_000, 512)  # estimated 4,008 tokens
+        governor.record_model_usage(
+            "answer", ModelUsage(input_tokens=4400, output_tokens=100), request=first
+        )
+        governor.record_model_usage("observe", ModelUsage(input_tokens=7600, output_tokens=100))
+
+        # 4,008 estimated would fit the 4,384 left; scaled by the ~10% undercount it does not.
+        with self.assertRaisesRegex(BudgetExceeded, "pre-flight input token"):
+            governor.reserve_model_call("answer_correction", _request(16_000, 512))
+
+    def test_no_optional_call_without_input_room_for_a_prompt_like_the_last(self) -> None:
+        from agi_contracts import ModelUsage
+
+        governor = BudgetGovernor(self.standard)
+        governor.record_model_usage("plan", ModelUsage(input_tokens=7000, output_tokens=200))
+        governor.record_model_usage("answer", ModelUsage(input_tokens=4000, output_tokens=400))
+        self.assertTrue(governor.room_for_optional_call())  # 5,384 left >= 4,000 * 1.15
+
+        governor.record_model_usage("answer", ModelUsage(input_tokens=600, output_tokens=100))
+        # 4,784 left is enough for the last 600-token prompt, so a small call still fits.
+        self.assertTrue(governor.room_for_optional_call())
+        governor.record_model_usage("answer", ModelUsage(input_tokens=3500, output_tokens=100))
+        self.assertFalse(governor.room_for_optional_call())  # 1,284 left < 3,500 * 1.15
+
     def test_unknown_window_leaves_the_request_alone(self) -> None:
         governor = BudgetGovernor(self.policy)
         request = _request(31_000, 1024)  # within the run's 2,048 reply tokens

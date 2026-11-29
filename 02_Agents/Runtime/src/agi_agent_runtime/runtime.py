@@ -56,7 +56,7 @@ from agi_evaluation import (
 )
 
 from .drafts import AnswerDraft, CritiqueDraft, FollowUpDraft, PlanDraft, ToolCallDraft
-from .budgets import OPTIONAL_CALL_REPLY_TOKENS, BudgetExceeded, BudgetGovernor
+from .budgets import BudgetExceeded, BudgetGovernor
 from .evidence import build_evidence_bundle
 from .prompt_payloads import (
     compact_evidence,
@@ -580,8 +580,9 @@ class AgentRuntime:
 
     def _calls_left(self, state: _RunState) -> int:
         calls = self._routing_policy.budget.max_model_calls - state.governor.ledger.model_attempts
-        # An optional call with too little reply budget left could only be cut off.
-        if state.governor.output_tokens_left() < OPTIONAL_CALL_REPLY_TOKENS:
+        # An optional call that the reply or input budget left cannot hold would only be
+        # cut off or stop the run after an answer already exists.
+        if not state.governor.room_for_optional_call():
             return min(calls, 0)
         return calls
 

@@ -22,6 +22,9 @@ MIN_OUTPUT_TOKENS = 512
 MIN_BUDGET_REPLY_TOKENS = 128
 # Optional extra calls (re-asks, critique, follow-up rounds) need room for a full reply.
 OPTIONAL_CALL_REPLY_TOKENS = 400
+# An optional call resends the evidence, so it needs input room for a prompt this much
+# larger than the last one.
+OPTIONAL_CALL_PROMPT_MARGIN = 1.15
 
 
 def _estimate_text_tokens(text: str) -> int:
@@ -96,6 +99,10 @@ class BudgetGovernor:
         # that would not fit is never sent: Ollama silently cuts an oversized prompt.
         self.context_tokens = context_tokens
         self._started_clock = perf_counter()
+        # How far the character estimate undercounts the provider's real prompt tokens
+        # (chat template, tokenizer), learnt from each call's reported usage.
+        self._prompt_scale = 1.0
+        self.last_prompt_tokens = 0
 
     def reserve_model_request(self, phase: str, request: ModelRequest) -> ModelRequest:
         """Reserve a call and return the request to send, fitted to the context window and
@@ -107,6 +114,24 @@ class BudgetGovernor:
 
     def output_tokens_left(self) -> int:
         return self.policy.budget.max_output_tokens - self.ledger.output_tokens
+
+    def input_tokens_left(self) -> int | None:
+        limit = self.policy.budget.max_input_tokens
+        return None if limit is None else limit - self.ledger.input_tokens
+
+    def room_for_optional_call(self) -> bool:
+        """True if the budgets left can hold another call as large as the last one."""
+
+        if self.output_tokens_left() < OPTIONAL_CALL_REPLY_TOKENS:
+            return False
+        left = self.input_tokens_left()
+        return left is None or left >= self.last_prompt_tokens * OPTIONAL_CALL_PROMPT_MARGIN
+
+    def projected_prompt_tokens(self, request: ModelRequest) -> int:
+        """The character estimate scaled by how much it has undercounted on this run."""
+
+        estimate = estimate_prompt_tokens(request) + MESSAGE_OVERHEAD_TOKENS * len(request.messages)
+        return math.ceil(estimate * self._prompt_scale)
 
     def fit_output_budget(self, phase: str, request: ModelRequest) -> ModelRequest:
         """Lower max_tokens to the reply budget left, so no call can overrun the run's limit.
@@ -170,7 +195,7 @@ class BudgetGovernor:
             raise BudgetExceeded(reason)
         limit = self.policy.budget.max_input_tokens
         if request is not None and limit is not None:
-            projected = self.ledger.input_tokens + estimate_prompt_tokens(request)
+            projected = self.ledger.input_tokens + self.projected_prompt_tokens(request)
             if projected > limit:
                 reason = "pre-flight " + _reason("input token", projected, limit)
                 self.ledger.events.append(BudgetEvent("model_call", phase, False, reason))
@@ -190,6 +215,10 @@ class BudgetGovernor:
 
         estimated = False
         input_tokens = usage.input_tokens
+        if input_tokens is not None and request is not None:
+            estimate = estimate_prompt_tokens(request) + MESSAGE_OVERHEAD_TOKENS * len(request.messages)
+            if estimate > 0:
+                self._prompt_scale = max(self._prompt_scale, input_tokens / estimate)
         if input_tokens is None:
             input_tokens = estimate_prompt_tokens(request) if request is not None else 0
             estimated = request is not None
@@ -201,6 +230,7 @@ class BudgetGovernor:
         if total_tokens is None or estimated:
             total_tokens = input_tokens + output_tokens
         self.ledger.input_tokens += input_tokens
+        self.last_prompt_tokens = input_tokens
         self.ledger.output_tokens += output_tokens
         self.ledger.total_tokens += total_tokens
         self.ledger.events.append(
