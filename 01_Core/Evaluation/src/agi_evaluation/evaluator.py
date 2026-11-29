@@ -919,6 +919,64 @@ def missing_quantity(goal: str, answer: str) -> bool:
     return not (re.search(r"\d", prose) or _NUMBER_WORD.search(prose) or _QUANTITY_WORDS.search(prose))
 
 
+_QUESTION_WORD = r"(?:who|whom|whose|where|when|how many|how much|what|which|why)"
+_PART_BREAK = re.compile(rf"(?:\?|\band\b|,|;)\s*(?={_QUESTION_WORD}\b)", re.IGNORECASE)
+_PART_TYPE = re.compile(rf"\b({_QUESTION_WORD})\b", re.IGNORECASE)
+_ORIGIN_WORDS = re.compile(
+    r"\b(hometown|home town|birthplace|born|nationality|country|city|from)\b", re.IGNORECASE
+)
+_QUOTED = re.compile(r"[\"“][^\"”]{12,}[\"”]|(?<!\w)'[^']{12,}'(?!\w)")
+_HAS_NAME = re.compile(r"\b[A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)?(?:\s+[A-Z]\.)?\s+[A-Z][a-z]+")
+_HAS_PLACE = re.compile(
+    r"\b(?:in|at|from|near|of)\s+(?:the\s+)?[A-Z][a-z]"  # from Ulm, at the Eastgate Annex
+    r"|\b[A-Z][a-z]+(?:-[A-Z][a-z]+)*(?:an|ian|ese|ish|ss|ch|ek|ai)\b"  # German-Swiss-American, Swiss
+)
+_HAS_TIME = re.compile(
+    r"\b(1[5-9]|20)\d\d\b|\b\d{1,2}[:/.-]\d{1,2}\b|\b(january|february|march|april|may|june|july|"
+    r"august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|"
+    r"saturday|sunday|today|yesterday|morning|afternoon|evening|noon|midnight|week|month|"
+    r"year|quarter|century)\b",
+    re.IGNORECASE,
+)
+
+
+def unanswered_parts(goal: str, answer: str) -> list[str]:
+    """The parts of a two-part question the answer leaves out, by kind ("where", ...).
+
+    "Who said it and where was he from?" answered "Albert Einstein" names the speaker but
+    not where he was from. A question is split where a new question word follows "and",
+    a comma or a question mark; each part is checked only when its kind shows in the
+    wording of an answer: who (a name), where (a place or nationality), when (a date or
+    time), how many/much (a number). "What" and "why" parts cannot be checked that way
+    and never count as missing. Quoted text in the answer (often the question's own
+    quotation) is ignored. A single-part question returns [].
+    """
+
+    parts = [part for part in _PART_BREAK.split(goal) if _PART_TYPE.search(part)]
+    if len(parts) < 2:
+        return []
+    prose = _QUOTED.sub(" ", _strip_rendered_citations(answer))
+    if contains_uncertainty_statement(prose):
+        return []  # a stated gap is graded by the absence checks
+    missing: list[str] = []
+    for part in parts:
+        kind = _PART_TYPE.search(part).group(1).casefold()  # type: ignore[union-attr]
+        if kind in {"what", "which"} and _ORIGIN_WORDS.search(part):
+            kind = "where"
+        answered = {
+            "who": lambda: _HAS_NAME.search(prose),
+            "whom": lambda: _HAS_NAME.search(prose),
+            "whose": lambda: _HAS_NAME.search(prose),
+            "where": lambda: _HAS_PLACE.search(prose),
+            "when": lambda: _HAS_TIME.search(prose),
+            "how many": lambda: re.search(r"\d", prose) or _NUMBER_WORD.search(prose),
+            "how much": lambda: re.search(r"\d", prose) or _NUMBER_WORD.search(prose),
+        }.get(kind)
+        if answered is not None and not answered():
+            missing.append(kind)
+    return missing
+
+
 def _canonical_number(value: Decimal) -> str:
     return format(value, "f").rstrip("0").rstrip(".") if "." in format(value, "f") else format(value, "f")
 

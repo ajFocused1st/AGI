@@ -9,6 +9,7 @@ from .evaluator import (
     stated_absence_evidence,
     strip_uncertainty_sentences,
     missing_quantity,
+    unanswered_parts,
     unfinished_total,
     unverified_absence,
 )
@@ -24,6 +25,7 @@ __all__ = [
     "stated_absence_evidence",
     "strip_uncertainty_sentences",
     "missing_quantity",
+    "unanswered_parts",
     "unfinished_total",
     "unverified_absence",
 ]

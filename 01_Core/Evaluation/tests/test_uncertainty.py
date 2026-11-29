@@ -440,6 +440,24 @@ class UnverifiedAbsenceTests(unittest.TestCase):
         # A price at the end of the sentence is a quantity.
         self.assertFalse(missing_quantity("How much does the handlebar cost?", "It costs $68.00."))
 
+    def test_a_part_of_a_two_part_question_left_out(self) -> None:
+        from agi_evaluation import unanswered_parts
+
+        goal = 'Finish this "Logic will get you from A to B..." Who said it and where was he from?'
+        # The quotation's "from A to B" is not a place the answer gives.
+        self.assertEqual(
+            unanswered_parts(goal, "The quote 'Logic will get you from A to B.' is credited to Albert Einstein."),
+            ["where"],
+        )
+        self.assertEqual(unanswered_parts(goal, "Albert Einstein, a German-Swiss-American physicist."), [])
+        self.assertEqual(unanswered_parts(goal, "The text does not state where Albert Einstein was from."), [])
+        hometown = "Who leads the review, and what are that person's role and hometown?"
+        self.assertEqual(unanswered_parts(hometown, "Oriel Banks leads it as harbour engineer."), ["where"])
+        self.assertEqual(unanswered_parts("When did it open and who runs it?", "Dana Reyes runs it."), ["when"])
+        # One question, a lead-in clause, or parts that cannot be checked: nothing missing.
+        self.assertEqual(unanswered_parts("After reconciliation, how many returns were recorded?", "Some."), [])
+        self.assertEqual(unanswered_parts("What is it, and what else is it called?", "Unit analysis."), [])
+
     def test_one_number_in_several_written_forms(self) -> None:
         from agi_evaluation.evaluator import _numbers_for_support, _numbers_in_text
 

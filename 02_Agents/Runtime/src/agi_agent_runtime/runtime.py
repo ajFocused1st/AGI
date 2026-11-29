@@ -49,6 +49,7 @@ from agi_evaluation import (
     RuleBasedEvaluator,
     contains_uncertainty_statement,
     missing_quantity,
+    unanswered_parts,
     stated_absence_evidence,
     unfinished_total,
     unverified_absence,
@@ -756,6 +757,37 @@ class AgentRuntime:
             _model_telemetry("observe", model_response.raw_metadata),
         )
 
+    async def _reask(
+        self, state: _RunState, phase: str, note: str
+    ) -> tuple[AnswerDraft | None, Any] | None:
+        """Ask once more with a note; keep the new answer only if it passes its checks.
+
+        A finished answer that fails its checks is no better than the valid one it would
+        replace, so on failure the previous answer is restored and None returned.
+        """
+
+        previous = (
+            state.answer_draft,
+            state.answer_source,
+            state.answer_text,
+            state.citations,
+            state.response_requirement_result,
+        )
+        retry, usage, telemetry = await self._readable_model_answer(state, phase=phase, note=note)
+        state.add_model_call(usage, telemetry)
+        retried = self._apply_readable_answer(state, retry, AnswerSource.MODEL)
+        if retried.valid:
+            state.response_requirement_results[-1] = retried
+            return retry, retried
+        (
+            state.answer_draft,
+            state.answer_source,
+            state.answer_text,
+            state.citations,
+            state.response_requirement_result,
+        ) = previous
+        return None
+
     async def _answer_stage(self, state: _RunState) -> None:
         """Model answer, one bounded correction, then the labelled host fallback if eligible."""
 
@@ -775,30 +807,21 @@ class AgentRuntime:
                 "for the total. State the total and show the calculation from the cited figures "
                 "(for example '3 x 40 = 120'), citing the evidence for each figure."
             )
-            previous = (
-                state.answer_draft,
-                state.answer_source,
-                state.answer_text,
-                state.citations,
-                state.response_requirement_result,
+            retried = await self._reask(state, "answer_total", note)
+            if retried is not None:
+                draft, result = retried
+        missing = unanswered_parts(state.request.goal, state.answer_text) if result.valid else []
+        if missing and self._calls_left(state) >= 1:
+            # "Who said it and where was he from?" answered with only the name.
+            note = (
+                "The question has more than one part. Your previous answer did not answer the "
+                f"'{' and '.join(missing)}' part. Answer every part of the question in one or two "
+                "sentences, each stated only from the cited evidence, or say plainly that the "
+                "evidence does not state that part."
             )
-            retry, usage, telemetry = await self._readable_model_answer(
-                state, phase="answer_total", note=note
-            )
-            state.add_model_call(usage, telemetry)
-            retried = self._apply_readable_answer(state, retry, AnswerSource.MODEL)
-            if retried.valid:
-                draft, result = retry, retried
-                state.response_requirement_results[-1] = result
-            else:
-                # A finished total that fails its checks is no better than the valid parts.
-                (
-                    state.answer_draft,
-                    state.answer_source,
-                    state.answer_text,
-                    state.citations,
-                    state.response_requirement_result,
-                ) = previous
+            retried = await self._reask(state, "answer_parts", note)
+            if retried is not None:
+                draft, result = retried
         if (
             state.requirements.requires_grounding
             and self._can_follow_up(state)
@@ -1355,6 +1378,30 @@ class AgentRuntime:
                             score=0.0,
                             weight=0.0,
                             details="The question asks how many or how much; the answer gives no quantity.",
+                        ),
+                    ],
+                }
+            )
+        unanswered = (
+            unanswered_parts(state.request.goal, state.answer_text)
+            if evaluation.verdict == EvaluationVerdict.PASSED and asks_documents
+            else []
+        )
+        if unanswered:
+            evaluation = evaluation.model_copy(
+                update={
+                    "verdict": EvaluationVerdict.PARTIAL,
+                    "rule_based_checks": [
+                        *evaluation.rule_based_checks,
+                        RuleBasedCheck(
+                            name="answers_the_question",
+                            passed=False,
+                            score=0.0,
+                            weight=0.0,
+                            details=(
+                                "The question has more than one part; the answer does not "
+                                f"answer the '{' and '.join(unanswered)}' part."
+                            ),
                         ),
                     ],
                 }
@@ -2347,6 +2394,8 @@ def _readable_documents(evidence: list[EvidenceReference]) -> list[dict[str, str
         if item.metadata.get("source_type", "document") != "document":
             continue
         label, separator, path = item.source_id.partition(":")
+        # The id may be made safe ("MINIMUM_QUALIFICATIONS_..."); the real path is in metadata.
+        path = str(item.metadata.get("relative_path") or path)
         if separator and label and path:
             documents[(label, path)] = {"root_label": label, "relative_path": path}
     return list(documents.values())[:16]

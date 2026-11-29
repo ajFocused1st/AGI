@@ -57,7 +57,7 @@ def build_evidence_bundle(
             location = match.get("location")
             items.append(
                 EvidenceItem(
-                    source_id=str(match["source_id"]),
+                    source_id=safe_source_id(str(match["source_id"])),
                     source_hash=source_hash,
                     excerpt=excerpt,
                     retrieval_query=query,
@@ -130,6 +130,28 @@ def _with_stable_ids(items: list[EvidenceItem]) -> list[EvidenceItem]:
     return stable
 
 
+_UNSAFE_ID_CHARACTERS = re.compile(r"[^A-Za-z0-9_.:-]")
+_MAX_SOURCE_ID = 128
+
+
+def safe_source_id(source_id: str) -> str:
+    """A source id the evidence contract accepts, for any file name.
+
+    Ids allow only letters, digits and "_.:-" (128 at most), but documents may be named
+    "MINIMUM QUALIFICATIONS (Q-04DY).xlsx" or sit in "reports/q3.txt". Other characters
+    become "_"; a changed id ends in a short hash of the original so two names that
+    differ only in those characters stay apart. The real path is kept in the metadata.
+    """
+
+    safe = _UNSAFE_ID_CHARACTERS.sub("_", source_id.strip())
+    if not safe[:1].isalpha():
+        safe = "s" + safe
+    if safe == source_id and len(safe) <= _MAX_SOURCE_ID:
+        return safe
+    digest = hashlib.sha256(source_id.encode("utf-8")).hexdigest()[:10]
+    return f"{safe[: _MAX_SOURCE_ID - 11]}-{digest}"
+
+
 def _sanitize_excerpt(value: str) -> str:
     return " ".join(value.replace("\x00", "").split())[:4096]
 
@@ -200,7 +222,7 @@ def _reader_evidence_items(result: ToolResult) -> list[EvidenceItem]:
         line_number = first_line + offset
         items.append(
             EvidenceItem(
-                source_id=source_id,
+                source_id=safe_source_id(source_id),
                 source_hash=source_hash,
                 excerpt=excerpt,
                 retrieval_query=query,

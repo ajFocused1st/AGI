@@ -48,6 +48,25 @@ class EvidenceBundleTests(unittest.TestCase):
         self.assertEqual(bundle.items[0].source_type, "tool_result")
         self.assertEqual(bundle.items[0].excerpt, "37 * 14 = 518")
 
+    def test_any_file_name_gives_a_valid_source_id(self) -> None:
+        from agi_agent_runtime.evidence import safe_source_id
+
+        request = ToolRequest(tool_name="read_only_file_search", arguments={"query": "yes"})
+        result = _result(request, "Must answer YES or NO.")
+        match = result.output["matches"][0]
+        match["source_id"] = "documents1:MINIMUM QUALIFICATIONS (Q-04DY).xlsx"
+        match["relative_path"] = "MINIMUM QUALIFICATIONS (Q-04DY).xlsx"
+
+        item = build_evidence_bundle([request], [result]).items[0]
+
+        self.assertRegex(item.source_id, r"^documents1:MINIMUM_QUALIFICATIONS__Q-04DY_.xlsx-[0-9a-f]{10}$")
+        self.assertEqual(item.metadata["relative_path"], "MINIMUM QUALIFICATIONS (Q-04DY).xlsx")
+        # Nested folders, long names, and names differing only in unsafe characters.
+        self.assertNotEqual(safe_source_id("d:a b.txt"), safe_source_id("d:a_b.txt"))
+        self.assertLessEqual(len(safe_source_id("d:" + "x" * 300)), 128)
+        self.assertEqual(safe_source_id("documents1:notes.md"), "documents1:notes.md")
+        self.assertTrue(safe_source_id("d:reports/q3.txt").startswith("d:reports_q3.txt-"))
+
     def test_search_location_is_kept_for_citation(self) -> None:
         request = ToolRequest(tool_name="read_only_file_search", arguments={"query": "hydrogen"})
         result = _result(request, "A hydrogen bond is about 10% as strong.")

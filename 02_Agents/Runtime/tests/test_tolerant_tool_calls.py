@@ -801,6 +801,46 @@ class TolerantRuntimeTests(unittest.IsolatedAsyncioTestCase):
             "answers_the_question", [c.name for c in record.evaluation.rule_based_checks if not c.passed]
         )
 
+    def write_quote_document(self) -> None:
+        (Path(self._documents.name) / "quote.md").write_text(
+            "# Quote\n\nThe line about logic and imagination is credited to Ada Brandt. "
+            "Ada Brandt was a Norwegian engineer.\n",
+            encoding="utf-8",
+        )
+
+    QUOTE_GOAL = "Who said the line about logic and imagination, and where was she from?"
+
+    async def test_an_answer_leaving_out_a_part_is_asked_again(self) -> None:
+        self.write_quote_document()
+        record, adapter = await self.run_case(
+            [
+                plan({"tool_name": SEARCH, "arguments": {"query": "logic imagination quote"}}),
+                reply({"answer": "The line is credited to Ada Brandt."}),
+                reply({"answer": "Ada Brandt said it; she was a Norwegian engineer."}),
+            ],
+            TaskRequirements(required_capabilities=[SEARCH]),
+            self.QUOTE_GOAL,
+        )
+        parts_request = next(r for r in adapter.requests if r.metadata.get("phase") == "answer_parts")
+        self.assertIn("'where' part", parts_request.messages[-1].content)
+        self.assertIn("Norwegian", record.response.answer)
+        self.assertEqual(record.evaluation.verdict.value, "passed")
+
+    async def test_an_answer_still_leaving_out_a_part_is_partial(self) -> None:
+        self.write_quote_document()
+        record, _ = await self.run_case(
+            [
+                plan({"tool_name": SEARCH, "arguments": {"query": "logic imagination quote"}}),
+                reply({"answer": "The line is credited to Ada Brandt."}),
+                reply({"answer": "The line is credited to Ada Brandt."}),
+            ],
+            TaskRequirements(required_capabilities=[SEARCH]),
+            self.QUOTE_GOAL,
+        )
+        self.assertEqual(record.evaluation.verdict.value, "partial")
+        check = next(c for c in record.evaluation.rule_based_checks if c.name == "answers_the_question")
+        self.assertIn("'where' part", check.details)
+
     async def test_a_cut_off_follow_up_or_plan_is_not_a_crash(self) -> None:
         requirements = self.search_required.model_copy(update={"task_subjects": ["Kestrel", "Osprey"]})
         adapter = UnreadablePhaseAdapter(
