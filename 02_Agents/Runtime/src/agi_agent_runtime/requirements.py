@@ -17,6 +17,16 @@ from agi_contracts import (
 )
 
 
+# A tool that does a required capability's job: a table calculation is a calculation.
+CAPABILITY_SUBSTITUTES: dict[str, frozenset[str]] = {"calculator": frozenset({"table_calculate"})}
+
+
+def capability_met(capability: str, tool_names: Collection[str]) -> bool:
+    """True if the capability, or a tool that substitutes for it, is among tool_names."""
+
+    return capability in tool_names or bool(CAPABILITY_SUBSTITUTES.get(capability, frozenset()) & set(tool_names))
+
+
 def validate_plan_requirements(
     requirements: TaskRequirements,
     plan: TaskPlan,
@@ -38,7 +48,7 @@ def validate_plan_requirements(
     unknown = sorted({name for name in proposed_unique if name not in known})
     required = list(requirements.required_capabilities)
     unavailable_required = sorted(set(required) - known)
-    missing = sorted(set(required) - set(proposed_unique))
+    missing = sorted(name for name in set(required) if not capability_met(name, proposed_unique))
     forbidden = set(requirements.forbidden_capabilities) & set(proposed_unique)
     if requirements.allowed_capabilities is not None:
         forbidden |= set(proposed_unique) - set(requirements.allowed_capabilities)

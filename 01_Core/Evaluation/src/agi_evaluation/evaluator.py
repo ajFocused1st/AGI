@@ -293,8 +293,8 @@ class RuleBasedEvaluator:
         calculator_items = [
             item
             for item in cited_evidence
-            if item.metadata.get("retrieval_tool") == "calculator"
-            or item.source_id == "tool:calculator"
+            if _computed_by_host(item)
+            and (item.source_id == "tool:calculator" or item.metadata.get("value") is not None)
         ]
         if not calculator_items:
             return True, "No calculator evidence was cited."
@@ -355,11 +355,13 @@ class RuleBasedEvaluator:
 
         # A result the calculator computed in this run (from operands it was given) supports
         # that number even when the answer cites only the documents the operands came from.
+        # A table calculation's summary also lists row numbers; only its result is a claim.
         computed_text = "\n".join(
             f"{item.excerpt or ''} {item.metadata.get('value', '')}"
+            if item.metadata.get("retrieval_tool") != TABLE_CALCULATE_TOOL
+            else str(item.metadata.get("value", ""))
             for item in evidence
-            if item.metadata.get("retrieval_tool") == "calculator"
-            or item.source_id == "tool:calculator"
+            if _computed_by_host(item)
         )
         cited_tokens = _concrete_tokens(cited_text) | _concrete_tokens(computed_text)
         supported = sorted(answer_tokens & cited_tokens)
@@ -586,6 +588,16 @@ def _numbers_in_text(value: str) -> set[Decimal]:
         if parsed is not None:
             numbers.add(parsed)
     return numbers
+
+
+TABLE_CALCULATE_TOOL = "table_calculate"
+# Tools whose result the host computed exactly: their value supports an answer's number.
+COMPUTING_TOOLS = frozenset({"calculator", TABLE_CALCULATE_TOOL})
+
+
+def _computed_by_host(item: EvidenceReference) -> bool:
+    tool = item.metadata.get("retrieval_tool")
+    return tool in COMPUTING_TOOLS or item.source_id in {f"tool:{name}" for name in COMPUTING_TOOLS}
 
 
 def _calculator_value_from_excerpt(excerpt: str) -> Decimal | None:

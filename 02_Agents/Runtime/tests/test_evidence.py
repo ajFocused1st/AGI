@@ -48,6 +48,40 @@ class EvidenceBundleTests(unittest.TestCase):
         self.assertEqual(bundle.items[0].source_type, "tool_result")
         self.assertEqual(bundle.items[0].excerpt, "37 * 14 = 518")
 
+    def test_table_calculation_becomes_computed_evidence(self) -> None:
+        request = ToolRequest(
+            tool_name="table_calculate",
+            arguments={"root_label": "documents1", "relative_path": "stock.xlsx", "operation": "sum"},
+        )
+        now = datetime.now(UTC)
+        bundle = build_evidence_bundle(
+            [request],
+            [
+                ToolResult(
+                    request_id=request.request_id,
+                    tool_name=request.tool_name,
+                    success=True,
+                    output={
+                        "relative_path": "stock.xlsx",
+                        "content_sha256": "d" * 64,
+                        "value": 47,
+                        "location": "sheet Items, rows 4-7",
+                        "summary": "Sum of Qty over 4 rows in sheet Items = 47 (rows 4, 5, 6, 7)",
+                    },
+                    started_at=now,
+                    completed_at=now,
+                    duration_ms=0,
+                )
+            ],
+        )
+
+        item = bundle.items[0]
+        self.assertEqual(item.source_id, "tool:table_calculate")
+        self.assertEqual(item.source_type, "tool_result")
+        self.assertEqual(item.metadata["value"], 47)
+        self.assertEqual(item.metadata["location"], "sheet Items, rows 4-7")
+        self.assertTrue(item.excerpt.startswith("From stock.xlsx: Sum of Qty"))
+
     def test_any_file_name_gives_a_valid_source_id(self) -> None:
         from agi_agent_runtime.evidence import safe_source_id
 

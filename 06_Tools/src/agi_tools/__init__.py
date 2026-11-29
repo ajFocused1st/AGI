@@ -20,6 +20,7 @@ from .file_reader import (
 )
 from .registry import DecisionRecorder, ToolRegistry
 from .semantic import EmbeddingUnavailableError, OllamaPassageEmbedder
+from .table_calculate import TableCalculate, TableCalculateInput, TableCalculateOutput
 
 __all__ = [
     "DocumentTextExtractor",
@@ -42,6 +43,9 @@ __all__ = [
     "ReadOnlyFileReaderOutput",
     "SearchRoot",
     "SkippedFile",
+    "TableCalculate",
+    "TableCalculateInput",
+    "TableCalculateOutput",
     "ToolInputError",
     "ToolRegistry",
 ]

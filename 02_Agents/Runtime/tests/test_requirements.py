@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from agi_agent_runtime.requirements import (
+    capability_met,
     validate_plan_requirements,
     validate_response_requirements,
 )
@@ -46,6 +47,23 @@ class RequirementValidatorTests(unittest.TestCase):
             self.tools,
         )
         self.assertTrue(result.valid)
+
+    def test_a_table_calculation_meets_a_calculator_requirement(self) -> None:
+        tools = {**self.tools, "table_calculate": self.tools["calculator"].model_copy(update={"name": "table_calculate"})}
+        result = validate_plan_requirements(
+            TaskRequirements(required_capabilities=["read_only_file_search", "calculator"]),
+            TaskPlan(
+                goal="g",
+                steps=[
+                    TaskStep(description="Search", tool_name="read_only_file_search"),
+                    TaskStep(description="Total the rows", tool_name="table_calculate"),
+                ],
+            ),
+            tools,
+        )
+        self.assertTrue(result.valid, result.validation_messages)
+        # The substitution is one way: a calculator call is not a table calculation.
+        self.assertFalse(capability_met("table_calculate", ["calculator"]))
 
     def test_missing_required_capability(self) -> None:
         result = validate_plan_requirements(

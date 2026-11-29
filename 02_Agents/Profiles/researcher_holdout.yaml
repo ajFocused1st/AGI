@@ -5,6 +5,7 @@ allowed_tools:
   - calculator
   - read_only_file_search
   - read_only_file_reader
+  - table_calculate
 permissions:
   - calculator.execute
   - filesystem.search.readonly

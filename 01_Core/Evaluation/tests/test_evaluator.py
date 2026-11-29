@@ -190,6 +190,32 @@ class RuleBasedEvaluatorTests(unittest.TestCase):
         )
         self.assertEqual(good.verdict.value, "passed")
 
+    def test_a_table_calculation_supports_its_result_but_not_its_row_numbers(self) -> None:
+        rows = EvidenceReference(
+            source_id="documents1:stock.xlsx",
+            source_path="stock.xlsx",
+            excerpt="Row 4 | Code: P-1 | Category: Pumps | Qty: 10 Row 5 | Code: P-2 | Category: Pumps | Qty: 7",
+            metadata={"retrieval_tool": "read_only_file_search"},
+        )
+        total = EvidenceReference(
+            source_id="tool:table_calculate",
+            source_path="stock.xlsx",
+            excerpt="From stock.xlsx: Sum of Qty over 2 rows in sheet Items where Category is Pumps = 17 (rows 4, 5, 31)",
+            metadata={"retrieval_tool": "table_calculate", "source_type": "tool_result", "value": 17},
+        )
+        citations = [Citation(evidence_id=rows.evidence_id)]
+
+        def supported(answer: str) -> bool:
+            return RuleBasedEvaluator._document_claim_support(
+                goal="How many Pumps units are there in total?",
+                answer=answer,
+                evidence=[rows, total],
+                citations=citations,
+            )[0]
+
+        self.assertTrue(supported("There are 17 Pumps units in total."))
+        self.assertFalse(supported("There are 31 Pumps units in total."))
+
     def test_cited_document_evidence_must_support_concrete_claim_terms(self) -> None:
         now = datetime.now(UTC)
         run_id = uuid4()

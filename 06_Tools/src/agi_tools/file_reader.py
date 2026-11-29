@@ -66,6 +66,25 @@ class ReadOnlyFileReaderConfig(BaseModel):
         return self
 
 
+def safe_relative_path(value: str) -> str:
+    """A path that stays inside its root: no drive, no leading slash, no "..", one line."""
+
+    if any(character in value for character in ("\x00", "\r", "\n")):
+        raise ValueError("relative path must be a single path")
+    normalized = value.replace("\\", "/")
+    parts = normalized.split("/")
+    if (
+        not normalized
+        or normalized.startswith("/")
+        or ".." in parts
+        or any(not part for part in parts)
+    ):
+        raise ValueError("relative path must stay within the configured root")
+    if len(normalized) >= 2 and normalized[1] == ":":
+        raise ValueError("relative path must not contain a drive prefix")
+    return normalized
+
+
 class ReadOnlyFileReaderInput(BaseModel):
     """Model-controlled read input; root paths remain host-controlled."""
 
@@ -79,20 +98,7 @@ class ReadOnlyFileReaderInput(BaseModel):
     @field_validator("relative_path")
     @classmethod
     def relative_path_must_be_safe(cls, value: str) -> str:
-        if any(character in value for character in ("\x00", "\r", "\n")):
-            raise ValueError("relative path must be a single path")
-        normalized = value.replace("\\", "/")
-        parts = normalized.split("/")
-        if (
-            not normalized
-            or normalized.startswith("/")
-            or ".." in parts
-            or any(not part for part in parts)
-        ):
-            raise ValueError("relative path must stay within the configured root")
-        if len(normalized) >= 2 and normalized[1] == ":":
-            raise ValueError("relative path must not contain a drive prefix")
-        return normalized
+        return safe_relative_path(value)
 
     @model_validator(mode="after")
     def line_bounds_must_be_ordered(self) -> "ReadOnlyFileReaderInput":
@@ -165,11 +171,14 @@ class ReadOnlyFileReader(BaseTool[ReadOnlyFileReaderInput, ReadOnlyFileReaderOut
             return ["relative_path: file extension is not readable by this tool"]
         return []
 
-    def _read_sync(self, tool_input: ReadOnlyFileReaderInput) -> ReadOnlyFileReaderOutput:
-        root = self._roots.get(tool_input.root_label.casefold())
+    def full_text(self, root_label: str, relative_path: str) -> tuple[str, str, str, str]:
+        """(root label, relative path, whole extracted text, content SHA-256) of one file,
+        with the same root and safety checks as a read; for host tools that need every line."""
+
+        root = self._roots.get(root_label.casefold())
         if root is None:
             raise ToolInputError("unknown configured root label")
-        candidate = root.path.joinpath(*tool_input.relative_path.split("/"))
+        candidate = root.path.joinpath(*relative_path.split("/"))
         safe_candidate = self._safe_resolved_file(candidate, root)
         if safe_candidate is None:
             raise ToolInputError("file is unavailable or outside the configured root")
@@ -180,6 +189,12 @@ class ReadOnlyFileReader(BaseTool[ReadOnlyFileReaderInput, ReadOnlyFileReaderOut
         if file_content is None:
             raise ToolInputError("file is not readable as bounded text")
         content, content_sha256 = file_content
+        return root.label, safe_candidate.relative_to(root.path).as_posix(), content, content_sha256
+
+    def _read_sync(self, tool_input: ReadOnlyFileReaderInput) -> ReadOnlyFileReaderOutput:
+        label, relative_path, content, content_sha256 = self.full_text(
+            tool_input.root_label, tool_input.relative_path
+        )
         lines = content.splitlines()
         total_lines = len(lines)
         requested_end = tool_input.line_end or total_lines
@@ -195,10 +210,9 @@ class ReadOnlyFileReader(BaseTool[ReadOnlyFileReaderInput, ReadOnlyFileReaderOut
             selected = lines[tool_input.line_start - 1 : min(capped_end, total_lines)]
             actual_end = tool_input.line_start + len(selected) - 1 if selected else tool_input.line_start
         truncated = requested_end > actual_end
-        relative_path = safe_candidate.relative_to(root.path).as_posix()
         return ReadOnlyFileReaderOutput(
-            source_id=f"{root.label}:{relative_path}",
-            root_label=root.label,
+            source_id=f"{label}:{relative_path}",
+            root_label=label,
             relative_path=relative_path,
             content_sha256=content_sha256,
             line_start=tool_input.line_start,

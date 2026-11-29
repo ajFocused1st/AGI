@@ -78,11 +78,12 @@ DEFAULT_ROUTING_POLICIES = MappingProxyType(
             budget=BudgetPolicy(
                 max_model_calls=5,
                 max_tool_calls=8,
-                # Totals are per run, summed over its model calls. Passage evidence makes each
-                # prompt roughly 2,000-3,500 tokens, so up to five calls need this much room.
-                max_input_tokens=16_384,
+                # Totals are per run, summed over its model calls. Spreadsheet rows and passages
+                # can make a prompt fill most of an 8K window (~7,500 tokens), and a plan, a
+                # follow-up and the answer then need about 23,000; this leaves room for a repair.
+                max_input_tokens=32_768,
                 max_output_tokens=2048,
-                max_total_tokens=20_480,
+                max_total_tokens=34_816,
                 max_wallclock_seconds=120.0,
             ),
             allow_tools=True,

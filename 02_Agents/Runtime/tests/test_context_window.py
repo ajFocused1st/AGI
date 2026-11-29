@@ -38,6 +38,10 @@ class ContextWindowTests(unittest.TestCase):
         # DEEP's 4,096-token reply budget leaves the context window as the only limit here.
         self.policy = get_routing_policy(ReasoningTier.DEEP)
         self.standard = get_routing_policy(ReasoningTier.STANDARD)
+        # The input-budget tests below are written for a 16,384-token run budget.
+        self.small_input = self.standard.model_copy(
+            update={"budget": self.standard.budget.model_copy(update={"max_input_tokens": 16_384})}
+        )
 
     def test_request_that_fits_is_sent_unchanged(self) -> None:
         governor = BudgetGovernor(self.policy, context_tokens=8192)
@@ -95,7 +99,7 @@ class ContextWindowTests(unittest.TestCase):
     def test_input_check_learns_how_far_the_estimate_undercounts(self) -> None:
         from agi_contracts import ModelUsage
 
-        governor = BudgetGovernor(self.standard)  # 16,384 input tokens per run
+        governor = BudgetGovernor(self.small_input)  # 16,384 input tokens per run
         first = _request(16_000, 512)  # estimated 4,008 tokens
         governor.record_model_usage(
             "answer", ModelUsage(input_tokens=4400, output_tokens=100), request=first
@@ -109,7 +113,7 @@ class ContextWindowTests(unittest.TestCase):
     def test_no_optional_call_without_input_room_for_a_prompt_like_the_last(self) -> None:
         from agi_contracts import ModelUsage
 
-        governor = BudgetGovernor(self.standard)
+        governor = BudgetGovernor(self.small_input)
         governor.record_model_usage("plan", ModelUsage(input_tokens=7000, output_tokens=200))
         governor.record_model_usage("answer", ModelUsage(input_tokens=4000, output_tokens=400))
         self.assertTrue(governor.room_for_optional_call())  # 5,384 left >= 4,000 * 1.15

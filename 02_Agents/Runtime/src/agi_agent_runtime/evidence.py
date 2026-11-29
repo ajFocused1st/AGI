@@ -26,6 +26,11 @@ def build_evidence_bundle(
             if item is not None:
                 items.append(item)
             continue
+        if result.tool_name == "table_calculate":
+            item = _table_calculation_item(result)
+            if item is not None:
+                items.append(item)
+            continue
         if result.tool_name == "read_only_file_reader":
             items.extend(_reader_evidence_items(result))
             continue
@@ -239,6 +244,43 @@ def _reader_evidence_items(result: ToolResult) -> list[EvidenceItem]:
         if len(items) >= _MAX_READER_LINES:
             break
     return items
+
+
+def _table_calculation_item(result: ToolResult) -> EvidenceItem | None:
+    """The host's exact result over spreadsheet rows, with the file and rows it used."""
+
+    summary = result.output.get("summary")
+    if not isinstance(summary, str) or not summary.strip():
+        return None
+    value = result.output.get("value")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        value = None
+    relative_path = str(result.output.get("relative_path", ""))
+    excerpt = _sanitize_excerpt(f"From {relative_path}: {summary}" if relative_path else summary)
+    payload = {
+        "tool": result.tool_name,
+        "content_sha256": result.output.get("content_sha256"),
+        "summary": summary,
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    location = result.output.get("location")
+    return EvidenceItem(
+        source_id=f"tool:{result.tool_name}",
+        source_hash=hashlib.sha256(encoded).hexdigest(),
+        source_type="tool_result",
+        excerpt=excerpt,
+        retrieval_query=summary[:200],
+        retrieval_tool=result.tool_name,
+        metadata={
+            "value": value,
+            "relative_path": relative_path,
+            **(
+                {"location": _sanitize_excerpt(location)[:120]}
+                if isinstance(location, str) and location.strip()
+                else {}
+            ),
+        },
+    )
 
 
 def _calculator_evidence_item(result: ToolResult) -> EvidenceItem | None:

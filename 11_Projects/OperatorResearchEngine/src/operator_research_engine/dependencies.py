@@ -23,6 +23,7 @@ from agi_tools import (
     OllamaPassageEmbedder,
     ReadOnlyFileReader,
     ReadOnlyFileReaderConfig,
+    TableCalculate,
     ReadOnlyFileSearch,
     ReadOnlyFileSearchConfig,
     SearchRoot,
@@ -101,14 +102,10 @@ def build_engine(settings: ProjectSettings) -> OperatorResearchEngine:
         ) from exc
     registry.register(search)
     unreadable_files = tuple(search.unreadable_files())
-    registry.register(
-        ReadOnlyFileReader(
-            ReadOnlyFileReaderConfig(
-                roots=document_roots
-            ),
-            extractor=extractor,
-        )
-    )
+    reader = ReadOnlyFileReader(ReadOnlyFileReaderConfig(roots=document_roots), extractor=extractor)
+    registry.register(reader)
+    # Exact totals and counts over spreadsheet rows, through the reader's safety checks.
+    registry.register(TableCalculate(reader))
     runtime = AgentRuntime(
         model_adapter=adapter,
         tool_executor=registry,
