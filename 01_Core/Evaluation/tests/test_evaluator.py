@@ -369,6 +369,62 @@ class RuleBasedEvaluatorTests(unittest.TestCase):
         self.assertTrue(support.passed)
         self.assertEqual(result.verdict.value, "passed")
 
+    def test_numbers_written_as_words_are_checked_like_digits(self) -> None:
+        now = datetime.now(UTC)
+        evidence = EvidenceReference(
+            source_id="documents:stock.txt",
+            source_path="stock.txt",
+            locator="line 2",
+            excerpt="The safety stock minimum for gaskets is thirty-two units. Gaskets on hand: 54 units.",
+            metadata={"retrieval_tool": "read_only_file_search"},
+        )
+        tool_request = ToolRequest(tool_name="read_only_file_search", arguments={"query": "gasket stock"})
+        goal = "By how many units does the gasket stock exceed its safety stock minimum?"
+
+        def support_for(answer: str):
+            result = RuleBasedEvaluator().evaluate(
+                run_id=uuid4(),
+                request=AgentRequest(goal=goal),
+                plan=TaskPlan(goal=goal, steps=[TaskStep(description="Search", status=StepStatus.COMPLETED)]),
+                answer=answer,
+                evidence=[evidence],
+                citations=[Citation(evidence_id=evidence.evidence_id)],
+                tool_requests=[tool_request],
+                tool_results=[
+                    ToolResult(
+                        request_id=tool_request.request_id,
+                        tool_name="read_only_file_search",
+                        success=True,
+                        output={},
+                        started_at=now,
+                        completed_at=now,
+                        duration_ms=0,
+                    )
+                ],
+                permission_decisions=[
+                    PermissionDecision(
+                        request_id=tool_request.request_id,
+                        tool_name="read_only_file_search",
+                        allowed=True,
+                        reason="allowed",
+                        decided_at=now,
+                    )
+                ],
+                unsupported_claims=[],
+            )
+            return next(c for c in result.rule_based_checks if c.name == "document_evidence_support")
+
+        template = (
+            "Gaskets on hand (54 units) exceed the safety stock minimum for gaskets "
+            "(thirty-two units) by {} units. [stock.txt (lines 2-2)]"
+        )
+        right = support_for(template.format("twenty-two"))
+        wrong = support_for(template.format("twenty-five"))
+
+        self.assertTrue(right.passed, right.details)  # 54 - 32, recomputed from cited operands
+        self.assertFalse(wrong.passed)
+        self.assertIn("25", wrong.details)
+
 
 if __name__ == "__main__":
     unittest.main()

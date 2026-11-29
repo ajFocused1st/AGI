@@ -406,7 +406,8 @@ class RuleBasedEvaluator:
             | _word_numbers(all_cited_text)  # "twelve training crates" supports 12
             | goal_numbers
         )
-        answer_numbers = _numbers_for_support(answer_for_support)
+        # A number written as words ("exceeds it by twenty-two") is a claim like any other.
+        answer_numbers = _numbers_for_support(answer_for_support) | _word_numbers(answer_for_support)
         unsupported_numbers = answer_numbers - cited_numbers
         # A result the answer computed in the open ("Q1=52, Q2=68, Q3=74, Q4=63, total 257";
         # "12 crates x 18 trays = 216") is checked by recomputing it from the answer's own

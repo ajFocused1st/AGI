@@ -37,6 +37,15 @@ class AnswerKeyScoringTests(unittest.TestCase):
         self.assertTrue(is_correct(item, "The reorder level is 15."))
         self.assertTrue(is_correct(item, "It costs $15.00."))
 
+    def test_a_number_written_in_words_is_right(self) -> None:
+        item = {"id": 6, "category": "t", "question": "q", "answer": "22", "accept": []}
+        self.assertTrue(is_correct(item, "It exceeds the minimum by twenty-two units."))
+        self.assertTrue(is_correct(item, "It exceeds the minimum by twenty two units."))
+        self.assertFalse(is_correct(item, "It exceeds the minimum by twenty-three units."))
+        self.assertFalse(is_correct(item, "It exceeds the minimum by twenty units, not 2."))
+        self.assertTrue(is_correct({**item, "answer": "4"}, "There are four items."))
+        self.assertFalse(is_correct({**item, "answer": "1"}, "One of the sites has 3 items."))
+
     def test_list_answer_needs_every_item_in_any_order(self) -> None:
         item = {"id": 10, "category": "t", "question": "q", "answer": "A, B",
                 "all_of": ["Helmet mount", "CO2 inflator"]}

@@ -45,6 +45,33 @@ def normalize(text: str) -> str:
     return " ".join(text.split())
 
 
+_UNIT_WORDS = (
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+    "fifteen sixteen seventeen eighteen nineteen"
+).split()
+_TENS_WORDS = {
+    "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+    "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
+}
+# "one" is left alone: "one of the sites" is rarely the number 1.
+_NUMBER_WORDS = re.compile(
+    rf"\b({'|'.join(_TENS_WORDS)})(?:[\s-]+({'|'.join(_UNIT_WORDS[1:10])}))?\b"
+    rf"|\b({'|'.join(_UNIT_WORDS[2:] + ['zero'])})\b"
+)
+
+
+def digits_for_number_words(text: str) -> str:
+    """Normalized text with number words as digits: "twenty-two units" -> "22 units"."""
+
+    def replace(match: re.Match[str]) -> str:
+        tens, unit, single = match.groups()
+        if tens:
+            return str(_TENS_WORDS[tens] + (_UNIT_WORDS.index(unit) if unit else 0))
+        return str(_UNIT_WORDS.index(single))
+
+    return _NUMBER_WORDS.sub(replace, text)
+
+
 def load_key(path: Path) -> list[dict[str, Any]]:
     items = []
     for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
@@ -80,10 +107,12 @@ def is_correct(item: dict[str, Any], answer: str) -> bool:
             or any(contains_value(normalized, a) for a in item.get("accept") or [] if a)
             or bool(_NOT_STATED.search(normalized))
         )
+    # A number may be written in words ("twenty-two"); either spelling counts.
+    spellings = {normalized, digits_for_number_words(normalized)}
     # A list answer ("all_of") is right when it names every item, in any order.
     if item.get("all_of"):
-        return all(contains_value(normalized, part) for part in item["all_of"])
-    return any(contains_value(normalized, a) for a in accepted)
+        return any(all(contains_value(text, part) for part in item["all_of"]) for text in spellings)
+    return any(contains_value(text, a) for text in spellings for a in accepted)
 
 
 def rejected_mentions(item: dict[str, Any], answer: str) -> list[str]:
