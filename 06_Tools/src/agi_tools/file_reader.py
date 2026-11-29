@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from .base import BaseTool, ToolInputError
 from .file_search import (
+    _decode_text,
     DEFAULT_ALLOWED_EXTENSIONS,
     DEFAULT_SENSITIVE_NAMES,
     DEFAULT_SENSITIVE_SUFFIXES,
@@ -283,9 +284,9 @@ class ReadOnlyFileReader(BaseTool[ReadOnlyFileReaderInput, ReadOnlyFileReaderOut
             return None
         if len(raw) > self.config.max_file_size_bytes or b"\x00" in raw:
             return None
-        try:
-            content = raw.decode("utf-8-sig", errors="strict")
-        except UnicodeDecodeError:
+        # The same decoding as the search, so every file it finds can also be read.
+        content = _decode_text(raw)
+        if content is None:
             return None
         return content, hashlib.sha256(raw).hexdigest()
 

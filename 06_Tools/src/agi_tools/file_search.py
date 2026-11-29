@@ -167,6 +167,22 @@ class FileSearchMatch(BaseModel):
         return self
 
 
+SkipReason = Literal["unsupported_type", "too_large", "not_text"]
+# Named in output; the rest are only counted. Hidden, sensitive and linked entries are
+# never named, so the output does not reveal what the safety checks rejected.
+MAX_SKIPPED_FILES_LISTED = 20
+
+
+class SkippedFile(BaseModel):
+    """A document in an approved folder that the search could not read, and why."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    root_label: str
+    relative_path: str
+    reason: SkipReason
+
+
 class FileSearchOutput(BaseModel):
     """Bounded search results with no configured absolute paths."""
 
@@ -176,6 +192,9 @@ class FileSearchOutput(BaseModel):
     matches: list[FileSearchMatch]
     scanned_files: int = Field(ge=0)
     skipped_entries: int = Field(ge=0)
+    # Documents that were left out of the search, so a "not found" answer can be read
+    # knowing what was never searched (e.g. a PDF, or a file in an unreadable encoding).
+    skipped_files: list[SkippedFile] = Field(default_factory=list, max_length=MAX_SKIPPED_FILES_LISTED)
     truncated: bool
     # "keyword+meaning" when an embedding model also ranked the passages.
     ranking: Literal["keyword", "keyword+meaning"] = "keyword"
@@ -227,10 +246,15 @@ class ReadOnlyFileSearch(BaseTool[ReadOnlyFileSearchInput, FileSearchOutput]):
         texts = [u.text for u in _units(documents, self.config.passage_chars) if not u.is_heading]
         return self._embedder.ensure(texts)
 
+    def unreadable_files(self) -> list[SkippedFile]:
+        """Documents under the roots the search cannot read (shown once at start-up)."""
+
+        return self._scan(perf_counter() + 3600)[4]
+
     def _search_sync(self, tool_input: ReadOnlyFileSearchInput) -> FileSearchOutput:
         deadline = perf_counter() + self.timeout_seconds
         effective_limit = min(tool_input.max_matches, self.config.max_matches)
-        documents, scanned_files, skipped_entries, truncated = self._scan(deadline)
+        documents, scanned_files, skipped_entries, truncated, skipped_files = self._scan(deadline)
         meaning_used = False
 
         def meaning(passages: list[_Unit]) -> list[float | None] | None:
@@ -274,16 +298,27 @@ class ReadOnlyFileSearch(BaseTool[ReadOnlyFileSearchInput, FileSearchOutput]):
             matches=matches,
             scanned_files=scanned_files,
             skipped_entries=skipped_entries,
+            skipped_files=skipped_files[:MAX_SKIPPED_FILES_LISTED],
             truncated=truncated or more_available,
             ranking="keyword+meaning" if meaning_used else "keyword",
         )
 
-    def _scan(self, deadline: float) -> tuple[list[_ScannedDocument], int, int, bool]:
+    def _scan(
+        self, deadline: float
+    ) -> tuple[list[_ScannedDocument], int, int, bool, list[SkippedFile]]:
         """Every safe, allowed document under the roots, read within the limits."""
 
         documents: list[_ScannedDocument] = []
         scanned_files = 0
         skipped_entries = 0
+        skipped_files: list[SkippedFile] = []
+
+        def skip(root: _PreparedRoot, path: Path, reason: SkipReason) -> None:
+            try:
+                relative = path.relative_to(root.path).as_posix()
+            except ValueError:
+                return
+            skipped_files.append(SkippedFile(root_label=root.label, relative_path=relative, reason=reason))
         directories_scanned = 0
         truncated = False
 
@@ -339,9 +374,11 @@ class ReadOnlyFileSearch(BaseTool[ReadOnlyFileSearchInput, FileSearchOutput]):
                     candidate = Path(entry.path)
                     if candidate.suffix.casefold() not in self.config.allowed_extensions:
                         skipped_entries += 1
+                        skip(root, candidate, "unsupported_type")
                         continue
                     if entry_stat.st_size > self.config.max_file_size_bytes:
                         skipped_entries += 1
+                        skip(root, candidate, "too_large")
                         continue
                     if scanned_files >= self.config.max_files_scanned:
                         truncated = True
@@ -355,6 +392,10 @@ class ReadOnlyFileSearch(BaseTool[ReadOnlyFileSearchInput, FileSearchOutput]):
                     file_content = self._read_bounded_file(safe_candidate, entry_stat)
                     if file_content is None:
                         skipped_entries += 1
+                        continue
+                    if isinstance(file_content, str):
+                        skipped_entries += 1
+                        skip(root, candidate, file_content)  # type: ignore[arg-type]
                         continue
                     content, content_sha256 = file_content
                     scanned_files += 1
@@ -375,7 +416,7 @@ class ReadOnlyFileSearch(BaseTool[ReadOnlyFileSearchInput, FileSearchOutput]):
             if truncated:
                 break
 
-        return documents, scanned_files, skipped_entries, truncated
+        return documents, scanned_files, skipped_entries, truncated, skipped_files
 
     def _prepare_roots(self, roots: tuple[SearchRoot, ...]) -> tuple[_PreparedRoot, ...]:
         prepared: list[_PreparedRoot] = []
@@ -449,7 +490,10 @@ class ReadOnlyFileSearch(BaseTool[ReadOnlyFileSearchInput, FileSearchOutput]):
         self,
         path: Path,
         expected_stat: os.stat_result,
-    ) -> tuple[str, str] | None:
+    ) -> tuple[str, str] | SkipReason | None:
+        """The text and its hash; a skip reason for a document that is not readable text;
+        None when a safety check failed (counted, never named)."""
+
         try:
             with path.open("rb") as file_handle:
                 opened_stat = os.fstat(file_handle.fileno())
@@ -468,12 +512,13 @@ class ReadOnlyFileSearch(BaseTool[ReadOnlyFileSearchInput, FileSearchOutput]):
         except (FileNotFoundError, PermissionError, OSError):
             return None
 
-        if len(raw) > self.config.max_file_size_bytes or b"\x00" in raw:
-            return None
-        try:
-            content = raw.decode("utf-8-sig", errors="strict")
-        except UnicodeDecodeError:
-            return None
+        if len(raw) > self.config.max_file_size_bytes:
+            return "too_large"
+        if b"\x00" in raw:
+            return "not_text"
+        content = _decode_text(raw)
+        if content is None:
+            return "not_text"
         return content, hashlib.sha256(raw).hexdigest()
 
     def _entry_is_rejected(self, name: str, entry_stat: os.stat_result) -> bool:
@@ -571,6 +616,18 @@ _BREAK_PARAGRAPH = 0  # after a blank line
 _BREAK_LINE_SENTENCE = 1  # a new line after a finished sentence
 _BREAK_SENTENCE = 2  # between two sentences on one line
 _BREAK_LINE = 3  # a new line in the middle of a sentence
+
+
+def _decode_text(raw: bytes) -> str | None:
+    """UTF-8 first; then Windows-1252, the usual encoding of text saved by older Windows
+    programs. Both are strict, so a file neither decodes is reported, never garbled."""
+
+    for encoding in ("utf-8-sig", "cp1252"):
+        try:
+            return raw.decode(encoding, errors="strict")
+        except UnicodeDecodeError:
+            continue
+    return None
 
 
 def _tokens(text: str) -> list[str]:

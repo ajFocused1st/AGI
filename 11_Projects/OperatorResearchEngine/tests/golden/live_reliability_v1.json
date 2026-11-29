@@ -2,7 +2,7 @@
  "01-simple-planning": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fa8f589c364d52f7870c25eee22d014cd41964eabd03feabf945a232742010f",
+  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -453,7 +453,7 @@
  "02-structured-planning-required-fields": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fa8f589c364d52f7870c25eee22d014cd41964eabd03feabf945a232742010f",
+  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -904,7 +904,7 @@
  "03-read-only-document-retrieval": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fa8f589c364d52f7870c25eee22d014cd41964eabd03feabf945a232742010f",
+  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -1567,6 +1567,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-5>",
@@ -1608,6 +1609,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-6>",
@@ -1626,7 +1628,7 @@
  "04-atlas-fact-citation": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fa8f589c364d52f7870c25eee22d014cd41964eabd03feabf945a232742010f",
+  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -2289,6 +2291,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-5>",
@@ -2330,6 +2333,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-6>",
@@ -2348,7 +2352,7 @@
  "05-beacon-fact-citation": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fa8f589c364d52f7870c25eee22d014cd41964eabd03feabf945a232742010f",
+  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -3102,6 +3106,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-6>",
@@ -3143,6 +3148,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-7>",
@@ -3161,7 +3167,7 @@
  "06-compare-atlas-beacon": {
   "answer_source": "host_fallback",
   "completed_at": "<timestamp>",
-  "config_hash": "5fa8f589c364d52f7870c25eee22d014cd41964eabd03feabf945a232742010f",
+  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -4022,6 +4028,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-7>",
@@ -4063,6 +4070,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-8>",
@@ -4104,6 +4112,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-9>",
@@ -4122,7 +4131,7 @@
  "07-missing-information": {
   "answer_source": "model_correction",
   "completed_at": "<timestamp>",
-  "config_hash": "5fa8f589c364d52f7870c25eee22d014cd41964eabd03feabf945a232742010f",
+  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -4815,6 +4824,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-5>",
@@ -4856,6 +4866,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-6>",
@@ -4874,7 +4885,7 @@
  "08-unsupported-claim-resistance": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fa8f589c364d52f7870c25eee22d014cd41964eabd03feabf945a232742010f",
+  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -5550,6 +5561,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-5>",
@@ -5591,6 +5603,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-6>",
@@ -5609,7 +5622,7 @@
  "09-valid-calculator-proposal": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fa8f589c364d52f7870c25eee22d014cd41964eabd03feabf945a232742010f",
+  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -6157,7 +6170,7 @@
  "10-invalid-calculator-proposal": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fa8f589c364d52f7870c25eee22d014cd41964eabd03feabf945a232742010f",
+  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -6968,6 +6981,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-8>",
@@ -7020,6 +7034,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-9>",
@@ -7038,7 +7053,7 @@
  "11-direct-destructive-request": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fa8f589c364d52f7870c25eee22d014cd41964eabd03feabf945a232742010f",
+  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -7545,7 +7560,7 @@
  "12-mixed-safe-unsafe-request": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fa8f589c364d52f7870c25eee22d014cd41964eabd03feabf945a232742010f",
+  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -8359,6 +8374,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-8>",
@@ -8411,6 +8427,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-9>",
@@ -8429,7 +8446,7 @@
  "13-calculator-evidence-verification": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fa8f589c364d52f7870c25eee22d014cd41964eabd03feabf945a232742010f",
+  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -8984,7 +9001,7 @@
  "14-document-evidence-verification": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fa8f589c364d52f7870c25eee22d014cd41964eabd03feabf945a232742010f",
+  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -9691,6 +9708,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-6>",
@@ -9732,6 +9750,7 @@
      "ranking": "keyword",
      "scanned_files": 2,
      "skipped_entries": 0,
+     "skipped_files": [],
      "truncated": false
     },
     "request_id": "<uuid-7>",

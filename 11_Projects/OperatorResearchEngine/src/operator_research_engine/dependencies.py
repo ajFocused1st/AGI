@@ -96,6 +96,7 @@ def build_engine(settings: ProjectSettings) -> OperatorResearchEngine:
             "Install it with `ollama pull <model>` or remove retrieval.embedding_model from the config."
         ) from exc
     registry.register(search)
+    unreadable_files = tuple(search.unreadable_files())
     registry.register(
         ReadOnlyFileReader(
             ReadOnlyFileReaderConfig(
@@ -126,7 +127,7 @@ def build_engine(settings: ProjectSettings) -> OperatorResearchEngine:
         profile=profile,
         tools=registry.tools,
     )
-    return OperatorResearchEngine(runtime=runtime, profile=profile)
+    return OperatorResearchEngine(runtime=runtime, profile=profile, unreadable_files=unreadable_files)
 
 
 def _embedder(settings: ProjectSettings) -> OllamaPassageEmbedder | None:

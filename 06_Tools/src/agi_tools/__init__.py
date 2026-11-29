@@ -9,6 +9,7 @@ from .file_search import (
     ReadOnlyFileSearchConfig,
     ReadOnlyFileSearchInput,
     SearchRoot,
+    SkippedFile,
 )
 from .file_reader import (
     ReadOnlyFileReader,
@@ -37,6 +38,7 @@ __all__ = [
     "ReadOnlyFileReaderInput",
     "ReadOnlyFileReaderOutput",
     "SearchRoot",
+    "SkippedFile",
     "ToolInputError",
     "ToolRegistry",
 ]

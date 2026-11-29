@@ -5,12 +5,41 @@ from __future__ import annotations
 from agi_agent_runtime import AgentRuntime
 from agi_agent_runtime.requirement_defaults import infer_task_requirements
 from agi_contracts import AgentProfile, AgentRequest, AgentResponse, TaskRequirements
+from agi_tools import SkippedFile
+
+_SKIP_REASONS = {
+    "unsupported_type": "this file type cannot be searched yet",
+    "too_large": "larger than the size limit",
+    "not_text": "not readable as text",
+}
 
 
 class OperatorResearchEngine:
-    def __init__(self, *, runtime: AgentRuntime, profile: AgentProfile) -> None:
+    def __init__(
+        self,
+        *,
+        runtime: AgentRuntime,
+        profile: AgentProfile,
+        unreadable_files: tuple[SkippedFile, ...] = (),
+    ) -> None:
         self._runtime = runtime
         self._profile = profile
+        # Documents in the approved folders that no search will see.
+        self.unreadable_files = unreadable_files
+
+    def unreadable_files_notice(self) -> str | None:
+        """One line per document the search cannot read, or None when it reads them all."""
+
+        if not self.unreadable_files:
+            return None
+        lines = [
+            f"Note: {len(self.unreadable_files)} file(s) in the document folders cannot be searched:"
+        ]
+        lines += [
+            f"  - {item.relative_path} ({_SKIP_REASONS.get(item.reason, item.reason)})"
+            for item in self.unreadable_files
+        ]
+        return "\n".join(lines)
 
     async def research(
         self, goal: str, *, requirements: TaskRequirements | None = None

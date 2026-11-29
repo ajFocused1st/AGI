@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 import asyncio
 from collections.abc import Sequence
 
@@ -31,6 +32,9 @@ async def _run(arguments: argparse.Namespace) -> int:
     if arguments.tier:
         settings = settings.model_copy(update={"reasoning_tier": arguments.tier})
     engine = build_engine(settings)
+    notice = engine.unreadable_files_notice()
+    if notice:
+        print(notice, file=sys.stderr)
     if arguments.goal:
         try:
             return await _ask(engine, arguments.goal, arguments.json)
