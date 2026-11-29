@@ -14,6 +14,10 @@ from .routing import BudgetPolicy, RoutingPolicy
 
 # Conservative host-side approximation (~4 characters per token for English and JSON).
 CHARS_PER_TOKEN = 4
+# Chat-template tokens a provider adds around each message (role markers, separators).
+MESSAGE_OVERHEAD_TOKENS = 8
+# A call is not worth making with less room than this left for the reply.
+MIN_OUTPUT_TOKENS = 512
 
 
 def _estimate_text_tokens(text: str) -> int:
@@ -81,10 +85,47 @@ class BudgetLedger:
 class BudgetGovernor:
     """Counts every attempted call and rejects work before a hard limit is crossed."""
 
-    def __init__(self, policy: RoutingPolicy) -> None:
+    def __init__(self, policy: RoutingPolicy, *, context_tokens: int | None = None) -> None:
         self.policy = policy
         self.ledger = BudgetLedger(policy=policy)
+        # The provider's context window (prompt + reply) when the host knows it. A call
+        # that would not fit is never sent: Ollama silently cuts an oversized prompt.
+        self.context_tokens = context_tokens
         self._started_clock = perf_counter()
+
+    def reserve_model_request(self, phase: str, request: ModelRequest) -> ModelRequest:
+        """Reserve a call and return the request to send, fitted to the context window."""
+
+        fitted = self.fit_context(phase, request)
+        self.reserve_model_call(phase, fitted)
+        return fitted
+
+    def fit_context(self, phase: str, request: ModelRequest) -> ModelRequest:
+        """Lower max_tokens so prompt + reply fit the window; reject a prompt that cannot fit."""
+
+        if self.context_tokens is None:
+            return request
+        prompt = estimate_prompt_tokens(request) + MESSAGE_OVERHEAD_TOKENS * len(request.messages)
+        room = self.context_tokens - prompt
+        if room >= request.max_tokens:
+            return request
+        if room < MIN_OUTPUT_TOKENS:
+            reason = (
+                f"context window exceeded: estimated prompt {prompt} tokens leaves {max(room, 0)} "
+                f"for the reply (< {MIN_OUTPUT_TOKENS}) in a {self.context_tokens}-token window"
+            )
+            self.ledger.events.append(
+                BudgetEvent("context_window", phase, False, reason, input_tokens=prompt, estimated=True)
+            )
+            raise BudgetExceeded(reason)
+        reason = (
+            f"max_tokens lowered {request.max_tokens} -> {room} so the estimated prompt "
+            f"({prompt}) and reply fit the {self.context_tokens}-token window"
+        )
+        self.ledger.events.append(
+            BudgetEvent("context_window", phase, True, reason, input_tokens=prompt, estimated=True)
+        )
+        return request.model_copy(update={"max_tokens": room})
 
     def reserve_model_call(self, phase: str, request: ModelRequest | None = None) -> None:
         """Reject a call before it is made if it would exceed the call or input-token budget."""

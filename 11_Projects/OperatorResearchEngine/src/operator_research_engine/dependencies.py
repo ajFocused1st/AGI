@@ -113,6 +113,8 @@ def build_engine(settings: ProjectSettings) -> OperatorResearchEngine:
         enable_model_critique=routing_policy.allow_critique,
         routing_policy=settings.reasoning_tier,
         host_plan_search_questions=settings.planning.host_plan_search_questions,
+        # Only Ollama's window is set by this config; RunPod's is the server's own.
+        context_tokens=settings.ollama.context_tokens if settings.model_provider == "ollama" else None,
     )
     run_host_precheck(
         policy=routing_policy,

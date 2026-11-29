@@ -171,6 +171,7 @@ class AgentRuntime:
         enable_model_critique: bool = True,
         routing_policy: RoutingPolicy | ReasoningTier | str | None = None,
         host_plan_search_questions: bool = False,
+        context_tokens: int | None = None,
     ) -> None:
         self._model = model_adapter
         self._tools = tool_executor
@@ -180,6 +181,8 @@ class AgentRuntime:
         # When True, a question that needs only a document search skips the model's
         # planning call: the host plans "search the question, then answer" itself.
         self._host_plan_search_questions = host_plan_search_questions
+        # The model's context window, so no call is sent that the provider would cut.
+        self._context_tokens = context_tokens
         self._routing_policy = (
             routing_policy
             if isinstance(routing_policy, RoutingPolicy)
@@ -205,7 +208,7 @@ class AgentRuntime:
             requirements=requirements or TaskRequirements(),
             expectations=expectations,
             known_unsupported_claims=known_unsupported_claims,
-            governor=BudgetGovernor(self._routing_policy),
+            governor=BudgetGovernor(self._routing_policy, context_tokens=self._context_tokens),
         )
         try:
             await self._plan_stage(state)
@@ -707,7 +710,7 @@ class AgentRuntime:
             max_tokens=1024,
             metadata={"phase": "observe", "run_id": str(state.run_id)},
         )
-        state.governor.reserve_model_call("observe", model_request)
+        model_request = state.governor.reserve_model_request("observe", model_request)
         model_response = await self._model.generate(model_request)
         state.governor.record_model_usage(
             "observe", model_response.usage, request=model_request, response=model_response
@@ -1478,7 +1481,7 @@ class AgentRuntime:
             },
         )
         phase = "plan_correction" if correction is not None else "plan"
-        governor.reserve_model_call(phase, model_request)
+        model_request = governor.reserve_model_request(phase, model_request)
         model_response = await self._model.generate(model_request)
         governor.record_model_usage(
             phase, model_response.usage, request=model_request, response=model_response
@@ -1844,7 +1847,7 @@ class AgentRuntime:
             max_tokens=1024,
             metadata={"phase": "tool_argument_repair", "run_id": str(run_id)},
         )
-        governor.reserve_model_call("tool_argument_repair", request)
+        request = governor.reserve_model_request("tool_argument_repair", request)
         response = await self._model.generate(request)
         governor.record_model_usage(
             "tool_argument_repair", response.usage, request=request, response=response
@@ -1931,7 +1934,7 @@ class AgentRuntime:
                 "run_id": str(run_id),
             },
         )
-        governor.reserve_model_call(phase, model_request)
+        model_request = governor.reserve_model_request(phase, model_request)
         model_response = await self._model.generate(model_request)
         governor.record_model_usage(
             phase, model_response.usage, request=model_request, response=model_response
@@ -1995,7 +1998,7 @@ class AgentRuntime:
             metadata={"phase": "critique", "run_id": str(run_id)},
         )
         try:
-            governor.reserve_model_call("critique", model_request)
+            model_request = governor.reserve_model_request("critique", model_request)
             model_response = await self._model.generate(model_request)
             governor.record_model_usage(
                 "critique", model_response.usage, request=model_request, response=model_response
@@ -2518,12 +2521,38 @@ def _sha256_json(value: Any) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+_TIMING_FIELDS = (
+    "total_duration_ns",
+    "load_duration_ns",
+    "prompt_eval_duration_ns",
+    "eval_duration_ns",
+    "latency_ms",
+)
+
+
+def _inference_timing(raw_metadata: dict[str, Any]) -> dict[str, Any]:
+    """Provider timing and stop reason, so slow prefill or a cut-off reply is visible later."""
+
+    timing: dict[str, Any] = {
+        name: raw_metadata[name]
+        for name in _TIMING_FIELDS
+        if isinstance(raw_metadata.get(name), (int, float)) and not isinstance(raw_metadata.get(name), bool)
+    }
+    done_reason = raw_metadata.get("done_reason")
+    if isinstance(done_reason, str):
+        timing["done_reason"] = done_reason[:32]
+        # Ollama stops with "length" when the reply hit max_tokens or the context window.
+        timing["output_cut_off"] = done_reason == "length"
+    return timing
+
+
 def _model_telemetry(phase: str, raw_metadata: dict[str, Any]) -> dict[str, Any] | None:
     structured = raw_metadata.get("structured_output")
     if not isinstance(structured, dict):
         return None
     telemetry = {
         "phase": phase,
+        **_inference_timing(raw_metadata),
         "first_attempt_valid": bool(structured.get("first_attempt_valid", False)),
         "repair_attempted": bool(structured.get("repair_attempted", False)),
         "repair_succeeded": bool(structured.get("repair_succeeded", False)),
