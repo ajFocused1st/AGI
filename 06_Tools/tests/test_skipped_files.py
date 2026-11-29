@@ -28,6 +28,8 @@ class SkippedFileTests(unittest.IsolatedAsyncioTestCase):
         (self.root / "notes.md").write_text("Atlas launched in March.\n", encoding="utf-8")
         # "café" and a curly quote as Windows-1252 bytes: not valid UTF-8.
         (self.root / "legacy.txt").write_bytes("Atlas caf\xe9 budget ’approved’.\n".encode("cp1252"))
+        (self.root / "photo.png").write_bytes(b"PNG image Atlas")
+        # Claims to be a PDF but is not one: reported as unreadable, not as unsupported.
         (self.root / "report.pdf").write_bytes(b"%PDF-1.7 Atlas")
         (self.root / "big.txt").write_text("Atlas " * 400, encoding="utf-8")
         # 0x81 is undefined in cp1252 and invalid UTF-8; no NUL byte.
@@ -53,7 +55,8 @@ class SkippedFileTests(unittest.IsolatedAsyncioTestCase):
                 "big.txt": "too_large",
                 "garbled.txt": "not_text",
                 "nul.txt": "not_text",
-                "report.pdf": "unsupported_type",
+                "photo.png": "unsupported_type",
+                "report.pdf": "not_text",
             },
         )
         # Hidden and sensitive entries are still skipped, counted, and never named.

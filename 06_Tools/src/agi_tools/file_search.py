@@ -25,10 +25,12 @@ from pydantic import (
 )
 
 from .base import BaseTool, ToolInputError
+from .document_text import EXTRACTED_EXTENSIONS, MAX_DOCUMENT_BYTES, DocumentTextExtractor
 from .semantic import EmbeddingUnavailableError, OllamaPassageEmbedder
 
-
-DEFAULT_ALLOWED_EXTENSIONS = frozenset({".csv", ".json", ".md", ".rst", ".txt", ".yaml", ".yml"})
+TEXT_EXTENSIONS = frozenset({".csv", ".json", ".md", ".rst", ".txt", ".yaml", ".yml"})
+# Text files plus documents whose text is extracted (PDF when pypdf is installed, Word).
+DEFAULT_ALLOWED_EXTENSIONS = TEXT_EXTENSIONS | EXTRACTED_EXTENSIONS
 DEFAULT_SENSITIVE_NAMES = frozenset(
     {
         ".env",
@@ -79,6 +81,8 @@ class ReadOnlyFileSearchConfig(BaseModel):
     roots: tuple[SearchRoot, ...] = Field(min_length=1, max_length=16)
     allowed_extensions: frozenset[str] = DEFAULT_ALLOWED_EXTENSIONS
     max_file_size_bytes: int = Field(default=1_048_576, ge=1, le=10_485_760)
+    # PDF and Word files are larger on disk than the text they hold.
+    max_document_size_bytes: int = Field(default=MAX_DOCUMENT_BYTES, ge=1, le=MAX_DOCUMENT_BYTES)
     max_matches: int = Field(default=50, ge=1, le=100)
     max_files_scanned: int = Field(default=1_000, ge=1, le=10_000)
     max_directories_scanned: int = Field(default=1_000, ge=1, le=10_000)
@@ -167,7 +171,7 @@ class FileSearchMatch(BaseModel):
         return self
 
 
-SkipReason = Literal["unsupported_type", "too_large", "not_text"]
+SkipReason = Literal["unsupported_type", "too_large", "not_text", "no_text_layer"]
 # Named in output; the rest are only counted. Hidden, sensitive and linked entries are
 # never named, so the output does not reveal what the safety checks rejected.
 MAX_SKIPPED_FILES_LISTED = 20
@@ -225,10 +229,13 @@ class ReadOnlyFileSearch(BaseTool[ReadOnlyFileSearchInput, FileSearchOutput]):
         self,
         config: ReadOnlyFileSearchConfig,
         embedder: OllamaPassageEmbedder | None = None,
+        extractor: DocumentTextExtractor | None = None,
     ) -> None:
         self.config = config
         self._roots = self._prepare_roots(config.roots)
         self._embedder = embedder
+        # Shared with the file reader so a PDF is extracted once per process.
+        self.extractor = extractor or DocumentTextExtractor()
 
     async def run(self, tool_input: ReadOnlyFileSearchInput) -> FileSearchOutput:
         return await asyncio.to_thread(self._search_sync, tool_input)
@@ -376,7 +383,7 @@ class ReadOnlyFileSearch(BaseTool[ReadOnlyFileSearchInput, FileSearchOutput]):
                         skipped_entries += 1
                         skip(root, candidate, "unsupported_type")
                         continue
-                    if entry_stat.st_size > self.config.max_file_size_bytes:
+                    if entry_stat.st_size > self._size_limit(candidate):
                         skipped_entries += 1
                         skip(root, candidate, "too_large")
                         continue
@@ -494,6 +501,8 @@ class ReadOnlyFileSearch(BaseTool[ReadOnlyFileSearchInput, FileSearchOutput]):
         """The text and its hash; a skip reason for a document that is not readable text;
         None when a safety check failed (counted, never named)."""
 
+        extracted = path.suffix.casefold() in EXTRACTED_EXTENSIONS
+        limit = self._size_limit(path)
         try:
             with path.open("rb") as file_handle:
                 opened_stat = os.fstat(file_handle.fileno())
@@ -508,18 +517,33 @@ class ReadOnlyFileSearch(BaseTool[ReadOnlyFileSearchInput, FileSearchOutput]):
                     )
                 ):
                     return None
-                raw = file_handle.read(self.config.max_file_size_bytes + 1)
+                if extracted:
+                    remembered = self.extractor.remembered(
+                        path, opened_stat.st_size, opened_stat.st_mtime_ns
+                    )
+                    if remembered is not None:
+                        return remembered
+                raw = file_handle.read(limit + 1)
         except (FileNotFoundError, PermissionError, OSError):
             return None
 
-        if len(raw) > self.config.max_file_size_bytes:
+        if len(raw) > limit:
             return "too_large"
+        if extracted:
+            return self.extractor.extract(
+                path, raw, size=opened_stat.st_size, mtime_ns=opened_stat.st_mtime_ns
+            )
         if b"\x00" in raw:
             return "not_text"
         content = _decode_text(raw)
         if content is None:
             return "not_text"
         return content, hashlib.sha256(raw).hexdigest()
+
+    def _size_limit(self, path: Path) -> int:
+        if path.suffix.casefold() in EXTRACTED_EXTENSIONS:
+            return self.config.max_document_size_bytes
+        return self.config.max_file_size_bytes
 
     def _entry_is_rejected(self, name: str, entry_stat: os.stat_result) -> bool:
         folded = name.casefold()

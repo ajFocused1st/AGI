@@ -18,6 +18,7 @@ from agi_ollama import OllamaAdapter, OllamaConfig
 from agi_runpod import RunPodAdapter, RunPodConfig
 from agi_tools import (
     Calculator,
+    DocumentTextExtractor,
     EmbeddingUnavailableError,
     OllamaPassageEmbedder,
     ReadOnlyFileReader,
@@ -83,9 +84,12 @@ def build_engine(settings: ProjectSettings) -> OperatorResearchEngine:
         SearchRoot(label=f"documents{index}", path=path)
         for index, path in enumerate(settings.document_roots, start=1)
     )
+    # PDF and Word text is extracted once and cached by file hash, outside the workspace.
+    extractor = DocumentTextExtractor(cache_dir=settings.runtime_root / "cache" / "documents")
     search = ReadOnlyFileSearch(
         ReadOnlyFileSearchConfig(roots=document_roots),
         embedder=_embedder(settings),
+        extractor=extractor,
     )
     try:
         # Embeds new or changed passages now (cached on disk), not inside a timed search.
@@ -101,7 +105,8 @@ def build_engine(settings: ProjectSettings) -> OperatorResearchEngine:
         ReadOnlyFileReader(
             ReadOnlyFileReaderConfig(
                 roots=document_roots
-            )
+            ),
+            extractor=extractor,
         )
     )
     runtime = AgentRuntime(

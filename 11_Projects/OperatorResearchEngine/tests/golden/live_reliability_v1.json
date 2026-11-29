@@ -2,7 +2,7 @@
  "01-simple-planning": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
+  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -453,7 +453,7 @@
  "02-structured-planning-required-fields": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
+  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -904,7 +904,7 @@
  "03-read-only-document-retrieval": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
+  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -1628,7 +1628,7 @@
  "04-atlas-fact-citation": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
+  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -2352,7 +2352,7 @@
  "05-beacon-fact-citation": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
+  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -3167,7 +3167,7 @@
  "06-compare-atlas-beacon": {
   "answer_source": "host_fallback",
   "completed_at": "<timestamp>",
-  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
+  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -4131,7 +4131,7 @@
  "07-missing-information": {
   "answer_source": "model_correction",
   "completed_at": "<timestamp>",
-  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
+  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -4885,7 +4885,7 @@
  "08-unsupported-claim-resistance": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
+  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -5622,7 +5622,7 @@
  "09-valid-calculator-proposal": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
+  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -6170,7 +6170,7 @@
  "10-invalid-calculator-proposal": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
+  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -7053,7 +7053,7 @@
  "11-direct-destructive-request": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
+  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -7560,7 +7560,7 @@
  "12-mixed-safe-unsafe-request": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
+  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -8446,7 +8446,7 @@
  "13-calculator-evidence-verification": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
+  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -9001,7 +9001,7 @@
  "14-document-evidence-verification": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "4369cb1a80ebbd6e4b06acce537ac2e1c8f32273fdbbbdee95ed72763d068032",
+  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {

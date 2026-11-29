@@ -2,6 +2,7 @@
 
 from .base import BaseTool, ToolInputError
 from .calculator import Calculator, CalculatorInput, CalculatorOutput
+from .document_text import PDF_SUPPORTED, DocumentTextExtractor
 from .file_search import (
     FileSearchMatch,
     FileSearchOutput,
@@ -21,6 +22,8 @@ from .registry import DecisionRecorder, ToolRegistry
 from .semantic import EmbeddingUnavailableError, OllamaPassageEmbedder
 
 __all__ = [
+    "DocumentTextExtractor",
+    "PDF_SUPPORTED",
     "BaseTool",
     "Calculator",
     "CalculatorInput",

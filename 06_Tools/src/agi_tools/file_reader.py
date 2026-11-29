@@ -14,6 +14,7 @@ from agi_contracts import RiskLevel
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .base import BaseTool, ToolInputError
+from .document_text import EXTRACTED_EXTENSIONS, MAX_DOCUMENT_BYTES, DocumentTextExtractor
 from .file_search import (
     _decode_text,
     DEFAULT_ALLOWED_EXTENSIONS,
@@ -33,6 +34,7 @@ class ReadOnlyFileReaderConfig(BaseModel):
     roots: tuple[SearchRoot, ...] = Field(min_length=1, max_length=16)
     allowed_extensions: frozenset[str] = DEFAULT_ALLOWED_EXTENSIONS
     max_file_size_bytes: int = Field(default=1_048_576, ge=1, le=10_485_760)
+    max_document_size_bytes: int = Field(default=MAX_DOCUMENT_BYTES, ge=1, le=MAX_DOCUMENT_BYTES)
     max_lines: int = Field(default=200, ge=1, le=2_000)
     sensitive_names: frozenset[str] = DEFAULT_SENSITIVE_NAMES
     sensitive_suffixes: frozenset[str] = DEFAULT_SENSITIVE_SUFFIXES
@@ -135,9 +137,13 @@ class ReadOnlyFileReader(BaseTool[ReadOnlyFileReaderInput, ReadOnlyFileReaderOut
     input_model = ReadOnlyFileReaderInput
     output_model = ReadOnlyFileReaderOutput
 
-    def __init__(self, config: ReadOnlyFileReaderConfig) -> None:
+    def __init__(
+        self, config: ReadOnlyFileReaderConfig, extractor: DocumentTextExtractor | None = None
+    ) -> None:
         self.config = config
         self._roots = self._prepare_roots(config.roots)
+        # Pass the search's extractor so a PDF it already extracted is not extracted again.
+        self.extractor = extractor or DocumentTextExtractor()
 
     async def run(self, tool_input: ReadOnlyFileReaderInput) -> ReadOnlyFileReaderOutput:
         return await asyncio.to_thread(self._read_sync, tool_input)
@@ -170,7 +176,7 @@ class ReadOnlyFileReader(BaseTool[ReadOnlyFileReaderInput, ReadOnlyFileReaderOut
 
         file_content = self._read_bounded_file(safe_candidate)
         if file_content is None:
-            raise ToolInputError("file is not readable as bounded UTF-8 text")
+            raise ToolInputError("file is not readable as bounded text")
         content, content_sha256 = file_content
         lines = content.splitlines()
         total_lines = len(lines)
@@ -262,9 +268,13 @@ class ReadOnlyFileReader(BaseTool[ReadOnlyFileReaderInput, ReadOnlyFileReaderOut
         return resolved
 
     def _read_bounded_file(self, path: Path) -> tuple[str, str] | None:
+        extracted = path.suffix.casefold() in EXTRACTED_EXTENSIONS
+        limit = (
+            self.config.max_document_size_bytes if extracted else self.config.max_file_size_bytes
+        )
         try:
             expected_stat = path.lstat()
-            if expected_stat.st_size > self.config.max_file_size_bytes:
+            if expected_stat.st_size > limit:
                 return None
             with path.open("rb") as file_handle:
                 opened_stat = os.fstat(file_handle.fileno())
@@ -279,10 +289,23 @@ class ReadOnlyFileReader(BaseTool[ReadOnlyFileReaderInput, ReadOnlyFileReaderOut
                     )
                 ):
                     return None
-                raw = file_handle.read(self.config.max_file_size_bytes + 1)
+                if extracted:
+                    remembered = self.extractor.remembered(
+                        path, opened_stat.st_size, opened_stat.st_mtime_ns
+                    )
+                    if remembered is not None:
+                        return remembered if isinstance(remembered, tuple) else None
+                raw = file_handle.read(limit + 1)
         except (FileNotFoundError, PermissionError, OSError):
             return None
-        if len(raw) > self.config.max_file_size_bytes or b"\x00" in raw:
+        if len(raw) > limit:
+            return None
+        if extracted:
+            result = self.extractor.extract(
+                path, raw, size=opened_stat.st_size, mtime_ns=opened_stat.st_mtime_ns
+            )
+            return result if isinstance(result, tuple) else None
+        if b"\x00" in raw:
             return None
         # The same decoding as the search, so every file it finds can also be read.
         content = _decode_text(raw)

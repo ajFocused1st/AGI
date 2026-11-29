@@ -11,6 +11,7 @@ _SKIP_REASONS = {
     "unsupported_type": "this file type cannot be searched yet",
     "too_large": "larger than the size limit",
     "not_text": "not readable as text",
+    "no_text_layer": "a scanned PDF with no text layer; reading it needs OCR",
 }
 
 
