@@ -14,7 +14,7 @@ from agi_contracts import RiskLevel
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .base import BaseTool, ToolInputError
-from .document_text import EXTRACTED_EXTENSIONS, MAX_DOCUMENT_BYTES, DocumentTextExtractor
+from .document_text import EXTRACTED_EXTENSIONS, MAX_DOCUMENT_BYTES, DocumentTextExtractor, locate
 from .file_search import (
     _decode_text,
     DEFAULT_ALLOWED_EXTENSIONS,
@@ -115,6 +115,8 @@ class ReadOnlyFileReaderOutput(BaseModel):
     content: str
     total_lines: int = Field(ge=0)
     truncated: bool
+    # Where the first returned line sits ("page 355", "sheet Items"); None for plain text.
+    start_location: str | None = Field(default=None, max_length=120)
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,6 +206,7 @@ class ReadOnlyFileReader(BaseTool[ReadOnlyFileReaderInput, ReadOnlyFileReaderOut
             content="\n".join(selected),
             total_lines=total_lines,
             truncated=truncated,
+            start_location=locate(lines, tool_input.line_start, tool_input.line_start) if lines else None,
         )
 
     def _prepare_roots(self, roots: tuple[SearchRoot, ...]) -> dict[str, _PreparedRoot]:

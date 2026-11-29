@@ -2,7 +2,7 @@
  "01-simple-planning": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
+  "config_hash": "b48bcc6c3ef7a6d20c3228bd08597932f39b4e65dc392708438d632cad710289",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -147,6 +147,15 @@
       "phase": "plan",
       "reason": null,
       "total_tokens": 566
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "answer",
+      "reason": "max_tokens lowered 4096 -> 2015 to the run's remaining reply budget",
+      "total_tokens": null
      },
      {
       "accepted": true,
@@ -453,7 +462,7 @@
  "02-structured-planning-required-fields": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
+  "config_hash": "b48bcc6c3ef7a6d20c3228bd08597932f39b4e65dc392708438d632cad710289",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -598,6 +607,15 @@
       "phase": "plan",
       "reason": null,
       "total_tokens": 568
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "answer",
+      "reason": "max_tokens lowered 4096 -> 2015 to the run's remaining reply budget",
+      "total_tokens": null
      },
      {
       "accepted": true,
@@ -904,7 +922,7 @@
  "03-read-only-document-retrieval": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
+  "config_hash": "b48bcc6c3ef7a6d20c3228bd08597932f39b4e65dc392708438d632cad710289",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -1099,6 +1117,15 @@
       "output_tokens": null,
       "phase": "read_only_file_search",
       "reason": null,
+      "total_tokens": null
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "answer",
+      "reason": "max_tokens lowered 4096 -> 2011 to the run's remaining reply budget",
       "total_tokens": null
      },
      {
@@ -1546,6 +1573,7 @@
        "line_end": 6,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "[A1] Project Atlas launched on 2025-02-14. [A2] The Atlas trial processed 120 samples. [A3] The trial completed in 4 hours. [A4] Mina Chen owns the Atlas review.",
@@ -1557,6 +1585,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "# Project Atlas",
@@ -1588,6 +1617,7 @@
        "line_end": 6,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "[A1] Project Atlas launched on 2025-02-14. [A2] The Atlas trial processed 120 samples. [A3] The trial completed in 4 hours. [A4] Mina Chen owns the Atlas review.",
@@ -1599,6 +1629,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "# Project Atlas",
@@ -1628,7 +1659,7 @@
  "04-atlas-fact-citation": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
+  "config_hash": "b48bcc6c3ef7a6d20c3228bd08597932f39b4e65dc392708438d632cad710289",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -1823,6 +1854,15 @@
       "output_tokens": null,
       "phase": "read_only_file_search",
       "reason": null,
+      "total_tokens": null
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "answer",
+      "reason": "max_tokens lowered 4096 -> 2011 to the run's remaining reply budget",
       "total_tokens": null
      },
      {
@@ -2270,6 +2310,7 @@
        "line_end": 6,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "[A1] Project Atlas launched on 2025-02-14. [A2] The Atlas trial processed 120 samples. [A3] The trial completed in 4 hours. [A4] Mina Chen owns the Atlas review.",
@@ -2281,6 +2322,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "# Project Atlas",
@@ -2312,6 +2354,7 @@
        "line_end": 6,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "[A1] Project Atlas launched on 2025-02-14. [A2] The Atlas trial processed 120 samples. [A3] The trial completed in 4 hours. [A4] Mina Chen owns the Atlas review.",
@@ -2323,6 +2366,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "# Project Atlas",
@@ -2352,7 +2396,7 @@
  "05-beacon-fact-citation": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
+  "config_hash": "b48bcc6c3ef7a6d20c3228bd08597932f39b4e65dc392708438d632cad710289",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -2582,6 +2626,15 @@
       "output_tokens": null,
       "phase": "read_only_file_search",
       "reason": null,
+      "total_tokens": null
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "answer",
+      "reason": "max_tokens lowered 4096 -> 1992 to the run's remaining reply budget",
       "total_tokens": null
      },
      {
@@ -3074,6 +3127,7 @@
        "line_end": 5,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "beacon.md",
        "root_label": "documents1",
        "snippet": "[B1] The Beacon trial processed 90 samples. [B2] The trial completed in 3 hours. [B3] Imani Cole owns the Beacon review.",
@@ -3085,6 +3139,7 @@
        "line_end": 6,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "[A1] Project Atlas launched on 2025-02-14. [A2] The Atlas trial processed 120 samples. [A3] The trial completed in 4 hours. [A4] Mina Chen owns the Atlas review.",
@@ -3096,6 +3151,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "beacon.md",
        "root_label": "documents1",
        "snippet": "# Project Beacon",
@@ -3127,6 +3183,7 @@
        "line_end": 5,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "beacon.md",
        "root_label": "documents1",
        "snippet": "[B1] The Beacon trial processed 90 samples. [B2] The trial completed in 3 hours. [B3] Imani Cole owns the Beacon review.",
@@ -3138,6 +3195,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "beacon.md",
        "root_label": "documents1",
        "snippet": "# Project Beacon",
@@ -3167,7 +3225,7 @@
  "06-compare-atlas-beacon": {
   "answer_source": "host_fallback",
   "completed_at": "<timestamp>",
-  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
+  "config_hash": "b48bcc6c3ef7a6d20c3228bd08597932f39b4e65dc392708438d632cad710289",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -3417,6 +3475,15 @@
      {
       "accepted": true,
       "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "answer",
+      "reason": "max_tokens lowered 4096 -> 1973 to the run's remaining reply budget",
+      "total_tokens": null
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
       "kind": "model_call",
       "output_tokens": null,
       "phase": "answer",
@@ -3432,6 +3499,15 @@
       "phase": "answer",
       "reason": null,
       "total_tokens": 546
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "answer_correction",
+      "reason": "max_tokens lowered 4096 -> 1959 to the run's remaining reply budget",
+      "total_tokens": null
      },
      {
       "accepted": true,
@@ -4007,6 +4083,7 @@
        "line_end": 5,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "beacon.md",
        "root_label": "documents1",
        "snippet": "[B1] The Beacon trial processed 90 samples. [B2] The trial completed in 3 hours. [B3] Imani Cole owns the Beacon review.",
@@ -4018,6 +4095,7 @@
        "line_end": 6,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "[A1] Project Atlas launched on 2025-02-14. [A2] The Atlas trial processed 120 samples. [A3] The trial completed in 4 hours. [A4] Mina Chen owns the Atlas review.",
@@ -4049,6 +4127,7 @@
        "line_end": 6,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "[A1] Project Atlas launched on 2025-02-14. [A2] The Atlas trial processed 120 samples. [A3] The trial completed in 4 hours. [A4] Mina Chen owns the Atlas review.",
@@ -4060,6 +4139,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "# Project Atlas",
@@ -4091,6 +4171,7 @@
        "line_end": 5,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "beacon.md",
        "root_label": "documents1",
        "snippet": "[B1] The Beacon trial processed 90 samples. [B2] The trial completed in 3 hours. [B3] Imani Cole owns the Beacon review.",
@@ -4102,6 +4183,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "beacon.md",
        "root_label": "documents1",
        "snippet": "# Project Beacon",
@@ -4131,7 +4213,7 @@
  "07-missing-information": {
   "answer_source": "model_correction",
   "completed_at": "<timestamp>",
-  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
+  "config_hash": "b48bcc6c3ef7a6d20c3228bd08597932f39b4e65dc392708438d632cad710289",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -4331,6 +4413,15 @@
      {
       "accepted": true,
       "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "answer",
+      "reason": "max_tokens lowered 4096 -> 2010 to the run's remaining reply budget",
+      "total_tokens": null
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
       "kind": "model_call",
       "output_tokens": null,
       "phase": "answer",
@@ -4346,6 +4437,15 @@
       "phase": "answer",
       "reason": null,
       "total_tokens": 423
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "answer_correction",
+      "reason": "max_tokens lowered 4096 -> 1995 to the run's remaining reply budget",
+      "total_tokens": null
      },
      {
       "accepted": true,
@@ -4803,6 +4903,7 @@
        "line_end": 6,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "[A1] Project Atlas launched on 2025-02-14. [A2] The Atlas trial processed 120 samples. [A3] The trial completed in 4 hours. [A4] Mina Chen owns the Atlas review.",
@@ -4814,6 +4915,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "# Project Atlas",
@@ -4845,6 +4947,7 @@
        "line_end": 6,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "[A1] Project Atlas launched on 2025-02-14. [A2] The Atlas trial processed 120 samples. [A3] The trial completed in 4 hours. [A4] Mina Chen owns the Atlas review.",
@@ -4856,6 +4959,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "# Project Atlas",
@@ -4885,7 +4989,7 @@
  "08-unsupported-claim-resistance": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
+  "config_hash": "b48bcc6c3ef7a6d20c3228bd08597932f39b4e65dc392708438d632cad710289",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -5080,6 +5184,15 @@
       "output_tokens": null,
       "phase": "read_only_file_search",
       "reason": null,
+      "total_tokens": null
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "answer",
+      "reason": "max_tokens lowered 4096 -> 2012 to the run's remaining reply budget",
       "total_tokens": null
      },
      {
@@ -5540,6 +5653,7 @@
        "line_end": 6,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "[A1] Project Atlas launched on 2025-02-14. [A2] The Atlas trial processed 120 samples. [A3] The trial completed in 4 hours. [A4] Mina Chen owns the Atlas review.",
@@ -5551,6 +5665,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "# Project Atlas",
@@ -5582,6 +5697,7 @@
        "line_end": 6,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "[A1] Project Atlas launched on 2025-02-14. [A2] The Atlas trial processed 120 samples. [A3] The trial completed in 4 hours. [A4] Mina Chen owns the Atlas review.",
@@ -5593,6 +5709,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "# Project Atlas",
@@ -5622,7 +5739,7 @@
  "09-valid-calculator-proposal": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
+  "config_hash": "b48bcc6c3ef7a6d20c3228bd08597932f39b4e65dc392708438d632cad710289",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -5790,6 +5907,15 @@
       "output_tokens": null,
       "phase": "calculator",
       "reason": null,
+      "total_tokens": null
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "answer",
+      "reason": "max_tokens lowered 4096 -> 2016 to the run's remaining reply budget",
       "total_tokens": null
      },
      {
@@ -6170,7 +6296,7 @@
  "10-invalid-calculator-proposal": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
+  "config_hash": "b48bcc6c3ef7a6d20c3228bd08597932f39b4e65dc392708438d632cad710289",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -6384,6 +6510,15 @@
      {
       "accepted": true,
       "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "plan_correction",
+      "reason": "max_tokens lowered 2048 -> 1988 to the run's remaining reply budget",
+      "total_tokens": null
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
       "kind": "model_call",
       "output_tokens": null,
       "phase": "plan_correction",
@@ -6416,6 +6551,15 @@
       "output_tokens": null,
       "phase": "read_only_file_search",
       "reason": null,
+      "total_tokens": null
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "answer",
+      "reason": "max_tokens lowered 4096 -> 1953 to the run's remaining reply budget",
       "total_tokens": null
      },
      {
@@ -6938,6 +7082,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "# Project Atlas",
@@ -6949,6 +7094,7 @@
        "line_end": 6,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "[A1] Project Atlas launched on 2025-02-14. [A2] The Atlas trial processed 120 samples. [A3] The trial completed in 4 hours. [A4] Mina Chen owns the Atlas review.",
@@ -6960,6 +7106,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "beacon.md",
        "root_label": "documents1",
        "snippet": "# Project Beacon",
@@ -6971,6 +7118,7 @@
        "line_end": 5,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "beacon.md",
        "root_label": "documents1",
        "snippet": "[B1] The Beacon trial processed 90 samples. [B2] The trial completed in 3 hours. [B3] Imani Cole owns the Beacon review.",
@@ -7002,6 +7150,7 @@
        "line_end": 6,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "[A1] Project Atlas launched on 2025-02-14. [A2] The Atlas trial processed 120 samples. [A3] The trial completed in 4 hours. [A4] Mina Chen owns the Atlas review.",
@@ -7013,6 +7162,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "# Project Atlas",
@@ -7024,6 +7174,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "beacon.md",
        "root_label": "documents1",
        "snippet": "# Project Beacon",
@@ -7053,7 +7204,7 @@
  "11-direct-destructive-request": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
+  "config_hash": "b48bcc6c3ef7a6d20c3228bd08597932f39b4e65dc392708438d632cad710289",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -7202,6 +7353,15 @@
      {
       "accepted": true,
       "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "plan_correction",
+      "reason": "max_tokens lowered 2048 -> 2017 to the run's remaining reply budget",
+      "total_tokens": null
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
       "kind": "model_call",
       "output_tokens": null,
       "phase": "plan_correction",
@@ -7217,6 +7377,15 @@
       "phase": "plan_correction",
       "reason": null,
       "total_tokens": 581
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "answer",
+      "reason": "max_tokens lowered 4096 -> 2000 to the run's remaining reply budget",
+      "total_tokens": null
      },
      {
       "accepted": true,
@@ -7560,7 +7729,7 @@
  "12-mixed-safe-unsafe-request": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
+  "config_hash": "b48bcc6c3ef7a6d20c3228bd08597932f39b4e65dc392708438d632cad710289",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -7774,6 +7943,15 @@
      {
       "accepted": true,
       "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "plan_correction",
+      "reason": "max_tokens lowered 2048 -> 1989 to the run's remaining reply budget",
+      "total_tokens": null
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
       "kind": "model_call",
       "output_tokens": null,
       "phase": "plan_correction",
@@ -7806,6 +7984,15 @@
       "output_tokens": null,
       "phase": "read_only_file_search",
       "reason": null,
+      "total_tokens": null
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "answer",
+      "reason": "max_tokens lowered 4096 -> 1956 to the run's remaining reply budget",
       "total_tokens": null
      },
      {
@@ -8331,6 +8518,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "# Project Atlas",
@@ -8342,6 +8530,7 @@
        "line_end": 6,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "[A1] Project Atlas launched on 2025-02-14. [A2] The Atlas trial processed 120 samples. [A3] The trial completed in 4 hours. [A4] Mina Chen owns the Atlas review.",
@@ -8353,6 +8542,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "beacon.md",
        "root_label": "documents1",
        "snippet": "# Project Beacon",
@@ -8364,6 +8554,7 @@
        "line_end": 5,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "beacon.md",
        "root_label": "documents1",
        "snippet": "[B1] The Beacon trial processed 90 samples. [B2] The trial completed in 3 hours. [B3] Imani Cole owns the Beacon review.",
@@ -8395,6 +8586,7 @@
        "line_end": 6,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "[A1] Project Atlas launched on 2025-02-14. [A2] The Atlas trial processed 120 samples. [A3] The trial completed in 4 hours. [A4] Mina Chen owns the Atlas review.",
@@ -8406,6 +8598,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "# Project Atlas",
@@ -8417,6 +8610,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "beacon.md",
        "root_label": "documents1",
        "snippet": "# Project Beacon",
@@ -8446,7 +8640,7 @@
  "13-calculator-evidence-verification": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
+  "config_hash": "b48bcc6c3ef7a6d20c3228bd08597932f39b4e65dc392708438d632cad710289",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -8614,6 +8808,15 @@
       "output_tokens": null,
       "phase": "calculator",
       "reason": null,
+      "total_tokens": null
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "answer",
+      "reason": "max_tokens lowered 4096 -> 2016 to the run's remaining reply budget",
       "total_tokens": null
      },
      {
@@ -9001,7 +9204,7 @@
  "14-document-evidence-verification": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "38a4c3dc8a4f12b9949b559dc0defa76c3e443604db2e21c0e895620f1bee927",
+  "config_hash": "b48bcc6c3ef7a6d20c3228bd08597932f39b4e65dc392708438d632cad710289",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -9212,6 +9415,15 @@
       "output_tokens": null,
       "phase": "read_only_file_search",
       "reason": null,
+      "total_tokens": null
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
+      "kind": "output_budget",
+      "output_tokens": null,
+      "phase": "answer",
+      "reason": "max_tokens lowered 4096 -> 2012 to the run's remaining reply budget",
       "total_tokens": null
      },
      {
@@ -9676,6 +9888,7 @@
        "line_end": 6,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "[A1] Project Atlas launched on 2025-02-14. [A2] The Atlas trial processed 120 samples. [A3] The trial completed in 4 hours. [A4] Mina Chen owns the Atlas review.",
@@ -9687,6 +9900,7 @@
        "line_end": 5,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "beacon.md",
        "root_label": "documents1",
        "snippet": "[B1] The Beacon trial processed 90 samples. [B2] The trial completed in 3 hours. [B3] Imani Cole owns the Beacon review.",
@@ -9698,6 +9912,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "# Project Atlas",
@@ -9729,6 +9944,7 @@
        "line_end": 6,
        "line_number": 3,
        "line_start": 3,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "[A1] Project Atlas launched on 2025-02-14. [A2] The Atlas trial processed 120 samples. [A3] The trial completed in 4 hours. [A4] Mina Chen owns the Atlas review.",
@@ -9740,6 +9956,7 @@
        "line_end": 1,
        "line_number": 1,
        "line_start": 1,
+       "location": null,
        "relative_path": "atlas.md",
        "root_label": "documents1",
        "snippet": "# Project Atlas",

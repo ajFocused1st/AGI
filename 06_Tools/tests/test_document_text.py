@@ -108,6 +108,24 @@ class PdfCleanupTests(unittest.TestCase):
         self.assertIn("Mid-\nAtlantic", text)
 
 
+class LocateTests(unittest.TestCase):
+    LINES = ["[Page 1]", "a", "b", "", "[Page 2]", "c", "d", "", "[Page 3]", "e"]
+
+    def test_pdf_lines_give_the_page_or_page_range(self) -> None:
+        locate = document_text.locate
+        self.assertEqual(locate(self.LINES, 2, 3), "page 1")
+        self.assertEqual(locate(self.LINES, 5, 7), "page 2")  # opens on its page marker
+        self.assertEqual(locate(self.LINES, 6, 10), "pages 2-3")
+
+    def test_spreadsheet_lines_give_sheet_and_rows(self) -> None:
+        lines = ["## Sheet: Items", "Columns: A | B", "Row 7 | A: x", "Row 8 | A: y"]
+        self.assertEqual(document_text.locate(lines, 3, 4), "sheet Items, rows 7-8")
+        self.assertEqual(document_text.locate(lines, 3, 3), "sheet Items, row 7")
+
+    def test_plain_text_has_no_location(self) -> None:
+        self.assertIsNone(document_text.locate(["plain", "text"], 1, 2))
+
+
 class WordExtractionTests(unittest.TestCase):
     def test_paragraphs_headings_and_table_rows(self) -> None:
         raw = make_docx(
@@ -240,6 +258,8 @@ class PdfSearchTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(top.relative_path, "report.pdf")
         self.assertIn("expanded in March with 312 new accessions", top.snippet)
         self.assertIn("[Page 2]", top.snippet)
+        # The three short pages form one passage, so it spans all of them.
+        self.assertEqual(top.location, "pages 1-3")
 
     async def test_word_document_is_searched(self) -> None:
         output = await self.search.run(ReadOnlyFileSearchInput(query="annual leave days"))

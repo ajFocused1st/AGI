@@ -48,6 +48,85 @@ class EvidenceBundleTests(unittest.TestCase):
         self.assertEqual(bundle.items[0].source_type, "tool_result")
         self.assertEqual(bundle.items[0].excerpt, "37 * 14 = 518")
 
+    def test_search_location_is_kept_for_citation(self) -> None:
+        request = ToolRequest(tool_name="read_only_file_search", arguments={"query": "hydrogen"})
+        result = _result(request, "A hydrogen bond is about 10% as strong.")
+        result.output["matches"][0]["location"] = "page 355"
+
+        bundle = build_evidence_bundle([request], [result])
+
+        self.assertEqual(bundle.items[0].metadata["location"], "page 355")
+
+    def test_reader_lines_follow_the_page_and_row_markers(self) -> None:
+        request = ToolRequest(
+            tool_name="read_only_file_reader",
+            arguments={"root_label": "documents1", "relative_path": "book.pdf"},
+        )
+        now = datetime.now(UTC)
+        bundle = build_evidence_bundle(
+            [request],
+            [
+                ToolResult(
+                    request_id=request.request_id,
+                    tool_name=request.tool_name,
+                    success=True,
+                    output={
+                        "source_id": "documents1:book.pdf",
+                        "relative_path": "book.pdf",
+                        "content_sha256": "b" * 64,
+                        "line_start": 40,
+                        "line_end": 44,
+                        "content": "end of a page\n\n[Page 12]\nnext page text\n## Sheet: Items\n",
+                        "total_lines": 90,
+                        "truncated": True,
+                        "start_location": "page 11",
+                    },
+                    started_at=now,
+                    completed_at=now,
+                    duration_ms=0,
+                )
+            ],
+        )
+
+        locations = {item.excerpt: item.metadata.get("location") for item in bundle.items}
+        self.assertEqual(locations["end of a page"], "page 11")
+        self.assertEqual(locations["next page text"], "page 12")
+
+    def test_reader_rows_of_a_sheet(self) -> None:
+        request = ToolRequest(
+            tool_name="read_only_file_reader",
+            arguments={"root_label": "documents1", "relative_path": "stock.xlsx"},
+        )
+        now = datetime.now(UTC)
+        bundle = build_evidence_bundle(
+            [request],
+            [
+                ToolResult(
+                    request_id=request.request_id,
+                    tool_name=request.tool_name,
+                    success=True,
+                    output={
+                        "source_id": "documents1:stock.xlsx",
+                        "relative_path": "stock.xlsx",
+                        "content_sha256": "c" * 64,
+                        "line_start": 1,
+                        "line_end": 3,
+                        "content": "## Sheet: Items\nColumns: Code | Qty\nRow 7 | Code: K-1 | Qty: 4",
+                        "total_lines": 3,
+                        "truncated": False,
+                        "start_location": "sheet Items",
+                    },
+                    started_at=now,
+                    completed_at=now,
+                    duration_ms=0,
+                )
+            ],
+        )
+
+        locations = {item.excerpt: item.metadata.get("location") for item in bundle.items}
+        self.assertEqual(locations["Row 7 | Code: K-1 | Qty: 4"], "sheet Items, row 7")
+        self.assertEqual(locations["Columns: Code | Qty"], "sheet Items")
+
 
 def _result(request: ToolRequest, snippet: str) -> ToolResult:
     now = datetime.now(UTC)

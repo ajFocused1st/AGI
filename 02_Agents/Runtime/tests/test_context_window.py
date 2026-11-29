@@ -35,7 +35,9 @@ def _request(prompt_chars: int, max_tokens: int) -> ModelRequest:
 
 class ContextWindowTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.policy = get_routing_policy(ReasoningTier.STANDARD)
+        # DEEP's 4,096-token reply budget leaves the context window as the only limit here.
+        self.policy = get_routing_policy(ReasoningTier.DEEP)
+        self.standard = get_routing_policy(ReasoningTier.STANDARD)
 
     def test_request_that_fits_is_sent_unchanged(self) -> None:
         governor = BudgetGovernor(self.policy, context_tokens=8192)
@@ -69,9 +71,30 @@ class ContextWindowTests(unittest.TestCase):
         event = next(e for e in governor.ledger.events if e.kind == "context_window")
         self.assertFalse(event.accepted)
 
+    def test_reply_limit_never_exceeds_the_runs_remaining_reply_budget(self) -> None:
+        from agi_contracts import ModelUsage
+
+        governor = BudgetGovernor(self.standard)  # 2,048 reply tokens per run
+        governor.record_model_usage("answer", ModelUsage(input_tokens=1000, output_tokens=1300))
+
+        sent = governor.reserve_model_request("answer_total", _request(4000, 1024))
+
+        self.assertEqual(sent.max_tokens, 2048 - 1300)
+        event = next(e for e in governor.ledger.events if e.kind == "output_budget")
+        self.assertTrue(event.accepted)
+
+    def test_call_refused_when_the_reply_budget_is_spent(self) -> None:
+        from agi_contracts import ModelUsage
+
+        governor = BudgetGovernor(self.standard)
+        governor.record_model_usage("answer", ModelUsage(input_tokens=1000, output_tokens=2000))
+
+        with self.assertRaisesRegex(BudgetExceeded, "nearly spent"):
+            governor.reserve_model_request("answer_total", _request(4000, 1024))
+
     def test_unknown_window_leaves_the_request_alone(self) -> None:
         governor = BudgetGovernor(self.policy)
-        request = _request(31_000, 4096)
+        request = _request(31_000, 1024)  # within the run's 2,048 reply tokens
 
         self.assertIs(governor.reserve_model_request("answer", request), request)
 

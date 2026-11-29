@@ -155,6 +155,47 @@ class DocumentTextExtractor:
             pass  # the cache is an optimisation; extraction still succeeded
 
 
+_PAGE_MARKER = re.compile(r"^\[Page (\d+)\]$")
+_SHEET_MARKER = re.compile(r"^## Sheet: (.+)$")
+_ROW_LINE = re.compile(r"^Row (\d+) \| ")
+
+
+def locate(lines: list[str], line_start: int, line_end: int) -> str | None:
+    """Where 1-based lines start..end sit, as a person would cite it, if the text says.
+
+    Extracted PDFs mark pages ("[Page 355]"), so a passage is on "page 355" or "pages
+    355-356"; extracted spreadsheets mark sheets and rows ("sheet Items, rows 9-19").
+    Plain text has neither, and gets None (its line numbers stay the locator).
+    """
+
+    start = max(line_start, 1)
+    end = max(min(line_end, len(lines)), start)
+    page_at_start = sheet = None
+    pages: list[int] = []
+    for number, line in enumerate(lines[:end], start=1):
+        marker = _PAGE_MARKER.match(line)
+        if marker:
+            if number <= start:  # a passage opening on "[Page N]" starts on page N
+                page_at_start = int(marker.group(1))
+            else:
+                pages.append(int(marker.group(1)))
+            continue
+        sheet_marker = _SHEET_MARKER.match(line)
+        if sheet_marker:
+            sheet = sheet_marker.group(1).strip()
+    if page_at_start is not None or pages:
+        first = page_at_start if page_at_start is not None else pages[0]
+        last = pages[-1] if pages else first
+        return f"page {first}" if first == last else f"pages {first}-{last}"
+    if sheet is not None:
+        rows = [int(m.group(1)) for line in lines[start - 1 : end] if (m := _ROW_LINE.match(line))]
+        if not rows:
+            return f"sheet {sheet}"
+        low, high = min(rows), max(rows)
+        return f"sheet {sheet}, row {low}" if low == high else f"sheet {sheet}, rows {low}-{high}"
+    return None
+
+
 class Unreadable(Exception):
     """The document has no usable text; ``reason`` says why."""
 

@@ -25,7 +25,7 @@ from pydantic import (
 )
 
 from .base import BaseTool, ToolInputError
-from .document_text import EXTRACTED_EXTENSIONS, MAX_DOCUMENT_BYTES, DocumentTextExtractor
+from .document_text import EXTRACTED_EXTENSIONS, MAX_DOCUMENT_BYTES, DocumentTextExtractor, locate
 from .semantic import EmbeddingUnavailableError, OllamaPassageEmbedder
 from .table_rows import row_matches
 
@@ -152,6 +152,8 @@ class FileSearchMatch(BaseModel):
     line_number: int = Field(ge=1)
     snippet: str
     document_title: str | None = Field(default=None, max_length=200)
+    # How a person would cite it ("page 355", "sheet Items, rows 9-19"); None for plain text.
+    location: str | None = Field(default=None, max_length=120)
 
     @field_validator("relative_path")
     @classmethod
@@ -299,6 +301,7 @@ class ReadOnlyFileSearch(BaseTool[ReadOnlyFileSearchInput, FileSearchOutput]):
                 line_end=found.line_end,
                 line_number=found.line_start,
                 snippet=found.text,
+                location=locate(document.lines, found.line_start, found.line_end),
             )
             for document in documents
             for found in row_matches(document.lines, tool_input.query)
@@ -314,6 +317,7 @@ class ReadOnlyFileSearch(BaseTool[ReadOnlyFileSearchInput, FileSearchOutput]):
                 line_number=unit.line_start,
                 snippet=unit.text,
                 document_title=unit.heading_text,
+                location=locate(unit.document.lines, unit.line_start, unit.line_end),
             )
             for unit in ranked[: max(effective_limit - len(table_matches), 1)]
         ]

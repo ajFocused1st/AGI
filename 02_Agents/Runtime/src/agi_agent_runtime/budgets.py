@@ -18,6 +18,10 @@ CHARS_PER_TOKEN = 4
 MESSAGE_OVERHEAD_TOKENS = 8
 # A call is not worth making with less room than this left for the reply.
 MIN_OUTPUT_TOKENS = 512
+# Below this much of the run's reply budget, even a required call cannot answer.
+MIN_BUDGET_REPLY_TOKENS = 128
+# Optional extra calls (re-asks, critique, follow-up rounds) need room for a full reply.
+OPTIONAL_CALL_REPLY_TOKENS = 400
 
 
 def _estimate_text_tokens(text: str) -> int:
@@ -94,11 +98,39 @@ class BudgetGovernor:
         self._started_clock = perf_counter()
 
     def reserve_model_request(self, phase: str, request: ModelRequest) -> ModelRequest:
-        """Reserve a call and return the request to send, fitted to the context window."""
+        """Reserve a call and return the request to send, fitted to the context window and
+        to the run's remaining reply budget."""
 
-        fitted = self.fit_context(phase, request)
+        fitted = self.fit_output_budget(phase, self.fit_context(phase, request))
         self.reserve_model_call(phase, fitted)
         return fitted
+
+    def output_tokens_left(self) -> int:
+        return self.policy.budget.max_output_tokens - self.ledger.output_tokens
+
+    def fit_output_budget(self, phase: str, request: ModelRequest) -> ModelRequest:
+        """Lower max_tokens to the reply budget left, so no call can overrun the run's limit.
+
+        A reply cut off at that limit is handled like any unreadable reply; overrunning the
+        budget after the call would instead stop the whole run.
+        """
+
+        left = self.output_tokens_left()
+        if left >= request.max_tokens:
+            return request
+        if left < MIN_BUDGET_REPLY_TOKENS:
+            reason = f"output token budget nearly spent: {max(left, 0)} tokens left for a reply"
+            self.ledger.events.append(BudgetEvent("output_budget", phase, False, reason))
+            raise BudgetExceeded(reason)
+        self.ledger.events.append(
+            BudgetEvent(
+                "output_budget",
+                phase,
+                True,
+                f"max_tokens lowered {request.max_tokens} -> {left} to the run's remaining reply budget",
+            )
+        )
+        return request.model_copy(update={"max_tokens": left})
 
     def fit_context(self, phase: str, request: ModelRequest) -> ModelRequest:
         """Lower max_tokens so prompt + reply fit the window; reject a prompt that cannot fit."""

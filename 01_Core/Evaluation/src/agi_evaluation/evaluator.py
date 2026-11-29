@@ -985,8 +985,8 @@ def canonical_dates(value: str) -> str:
 
 
 _SOURCE_REFERENCE = re.compile(
-    r"\(?\b(?:lines?|pp?\.|pages?)\s+\d+(?:\s*[-–]\s*\d+)?\)?"  # (lines 158-174)
-    r"|\b[\w.-]+\.(?:txt|md|csv|json|rst|ya?ml)\b"  # annual_operations_2025.txt
+    r"\(?\b(?:lines?|pp?\.|pages?|rows?)\s+\d+(?:\s*[-–]\s*\d+)?\)?"  # (lines 158-174), rows 9-19
+    r"|\b[\w.-]+\.(?:txt|md|csv|json|rst|ya?ml|pdf|docx|xlsx|html?)\b"  # annual_operations_2025.txt
     r"|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b",  # evidence ids
     re.IGNORECASE,
 )

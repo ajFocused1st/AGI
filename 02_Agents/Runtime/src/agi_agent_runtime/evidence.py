@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import hashlib
 import json
 import uuid
@@ -52,6 +54,7 @@ def build_evidence_bundle(
                 continue
             seen_passages.add(passage)
             title = match.get("document_title")
+            location = match.get("location")
             items.append(
                 EvidenceItem(
                     source_id=str(match["source_id"]),
@@ -66,6 +69,11 @@ def build_evidence_bundle(
                         **(
                             {"document_title": _sanitize_excerpt(title)[:200]}
                             if isinstance(title, str) and title.strip()
+                            else {}
+                        ),
+                        **(
+                            {"location": _sanitize_excerpt(location)[:120]}
+                            if isinstance(location, str) and location.strip()
                             else {}
                         ),
                     },
@@ -129,6 +137,41 @@ def _sanitize_excerpt(value: str) -> str:
 _MAX_READER_LINES = 64
 
 
+_PAGE_LINE = re.compile(r"^\[Page (\d+)\]$")
+_SHEET_LINE = re.compile(r"^## Sheet: (.+)$")
+_ROW_LINE = re.compile(r"^Row (\d+) \| ")
+
+
+class _LocationTracker:
+    """The page or sheet row of each line a reader returned, from the markers it passes.
+
+    Starts from the reader's location for its first line ("page 355", "sheet Items, ...")
+    and follows "[Page N]", "## Sheet: X" and "Row N |" lines from there.
+    """
+
+    def __init__(self, start: object) -> None:
+        self.page: int | None = None
+        self.sheet: str | None = None
+        if isinstance(start, str):
+            page = re.match(r"pages? (\d+)", start)
+            sheet = re.match(r"sheet ([^,]+)", start)
+            self.page = int(page.group(1)) if page else None
+            self.sheet = sheet.group(1).strip() if sheet else None
+
+    def update(self, line: str) -> str | None:
+        text = line.strip()
+        if marker := _PAGE_LINE.match(text):
+            self.page = int(marker.group(1))
+        elif marker := _SHEET_LINE.match(text):
+            self.sheet = marker.group(1).strip()
+        if self.page is not None:
+            return f"page {self.page}"
+        if self.sheet is not None:
+            row = _ROW_LINE.match(text)
+            return f"sheet {self.sheet}, row {row.group(1)}" if row else f"sheet {self.sheet}"
+        return None
+
+
 def _reader_evidence_items(result: ToolResult) -> list[EvidenceItem]:
     """One citable item per non-empty line, so citations stay line-precise."""
 
@@ -146,7 +189,9 @@ def _reader_evidence_items(result: ToolResult) -> list[EvidenceItem]:
     query = f"{relative_path}:{first_line}"
     items: list[EvidenceItem] = []
     title: str | None = None
+    tracker = _LocationTracker(output.get("start_location"))
     for offset, line in enumerate(content.splitlines()):
+        location = tracker.update(line)
         excerpt = _sanitize_excerpt(line)
         if not excerpt:
             continue
@@ -165,6 +210,7 @@ def _reader_evidence_items(result: ToolResult) -> list[EvidenceItem]:
                     "line_start": line_number,
                     "line_end": line_number,
                     **({"document_title": title} if title else {}),
+                    **({"location": location} if location else {}),
                 },
             )
         )

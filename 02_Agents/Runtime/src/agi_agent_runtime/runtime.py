@@ -55,7 +55,7 @@ from agi_evaluation import (
 )
 
 from .drafts import AnswerDraft, CritiqueDraft, FollowUpDraft, PlanDraft, ToolCallDraft
-from .budgets import BudgetExceeded, BudgetGovernor
+from .budgets import OPTIONAL_CALL_REPLY_TOKENS, BudgetExceeded, BudgetGovernor
 from .evidence import build_evidence_bundle
 from .prompt_payloads import (
     compact_evidence,
@@ -578,7 +578,11 @@ class AgentRuntime:
                 return
 
     def _calls_left(self, state: _RunState) -> int:
-        return self._routing_policy.budget.max_model_calls - state.governor.ledger.model_attempts
+        calls = self._routing_policy.budget.max_model_calls - state.governor.ledger.model_attempts
+        # An optional call with too little reply budget left could only be cut off.
+        if state.governor.output_tokens_left() < OPTIONAL_CALL_REPLY_TOKENS:
+            return min(calls, 0)
+        return calls
 
     async def _follow_up_round(self, state: _RunState, gaps: list[str]) -> bool:
         """One observe call plus dispatch of permitted proposals; True if evidence grew."""
@@ -2071,8 +2075,11 @@ class AgentRuntime:
                 evidence_id=item.evidence_id,
                 source_id=item.source_id,
                 source_path=str(item.metadata.get("relative_path", item.source_id)),
+                # "page 355" or "sheet Items, rows 9-19" when the tool knew it; else lines.
                 locator=(
-                    f"lines {item.metadata.get('line_start', 1)}-"
+                    str(item.metadata["location"])
+                    if item.source_type == "document" and item.metadata.get("location")
+                    else f"lines {item.metadata.get('line_start', 1)}-"
                     f"{item.metadata.get('line_end', 1)}"
                     if item.source_type == "document"
                     else "computed result"
