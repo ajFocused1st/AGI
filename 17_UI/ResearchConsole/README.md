@@ -1,0 +1,41 @@
+# Research Console
+
+A browser interface for the Operator Research Engine. It draws the agent as a body: the
+model (brain) in the middle, its tools below, the grader beside it, and the parts not
+built yet (memory, web) as dormant outlines. While a question runs, each model call and
+tool call lights up its part of the map and appears in the timeline as it happens.
+
+## Start it
+
+From `11_Projects/OperatorResearchEngine`:
+
+```
+.venv\Scripts\python.exe -m operator_research_engine.web --config configs/real.yaml
+```
+
+It opens `http://127.0.0.1:8765/` in your browser. Use `--port` to change the port and
+`--no-browser` to skip opening a window. Ollama must be running.
+
+## What it shows
+
+- **Live map and timeline**: each planning, searching, reading, calculating and writing step.
+- **Answer** with clickable citations that jump to the passage they cite.
+- **Grading seal**: one segment per check. Green passed, amber a non-critical check
+  failed, red a critical one failed. Hover a segment for its details.
+- **Evidence**: the cited passages, or everything the search found.
+- **Memory of runs**: every saved run, reopened from its run record. A run's address
+  (`#run=<id>`) can be bookmarked.
+- **Budget tiers**: fast, standard, deep and max.
+
+## Safety
+
+The server listens on this computer only and refuses requests addressed to any other host
+name, so other machines and web pages cannot use it. It runs one question at a time and
+only reads saved runs by their id. The engine's own permission checks and grading apply
+to every question asked here, exactly as on the command line.
+
+## Files
+
+- `index.html`, `styles.css`, `app.js`: the page; no build step and no outside downloads.
+- The server is `operator_research_engine/web.py`; live events come from
+  `operator_research_engine/observe.py`, which wraps the model and tools without changing them.

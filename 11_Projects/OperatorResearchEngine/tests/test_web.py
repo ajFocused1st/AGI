@@ -1,0 +1,162 @@
+"""The browser console streams a run's progress and result, and serves saved runs."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from uuid import uuid4
+
+from agi_contracts import AgentResponse, RunStatus
+
+from operator_research_engine.settings import OllamaSettings, ProjectSettings
+
+from fastapi.testclient import TestClient
+
+from operator_research_engine.web import Console, create_app, run_payload
+
+
+class _FakeEngine:
+    unreadable_files = ()
+
+    def __init__(self, observer, runtime_root: Path) -> None:
+        self._observer = observer
+        self._runtime_root = runtime_root
+
+    async def research(self, goal: str) -> AgentResponse:
+        self._observer.emit({"type": "model_start", "phase": "plan", "model": "fake"})
+        self._observer.emit({"type": "model_end", "phase": "plan", "ok": True, "ms": 5,
+                             "input_tokens": 100, "output_tokens": 20})
+        self._observer.emit({"type": "tool_start", "tool": "read_only_file_search",
+                             "arguments": {"query": goal}})
+        self._observer.emit({"type": "tool_end", "tool": "read_only_file_search", "allowed": True,
+                             "ok": True, "summary": "1 passage(s) found", "ms": 3})
+        run_id = uuid4()
+        evidence_id = str(uuid4())
+        response = {
+            "request_id": str(uuid4()),
+            "run_id": str(run_id),
+            "status": "completed",
+            "answer": "North holds 240 units. [stock.txt (lines 2-2)]",
+            "evidence": [
+                {"evidence_id": evidence_id, "source_id": "documents1:stock.txt", "source_path": "stock.txt",
+                 "locator": "lines 2-2", "excerpt": "North: 240 units",
+                 "metadata": {"retrieval_tool": "read_only_file_search"}},
+            ],
+            "citations": [{"citation_id": str(uuid4()), "evidence_id": evidence_id,
+                           "label": "stock.txt (lines 2-2)"}],
+        }
+        folder = self._runtime_root / "logs" / str(run_id)
+        folder.mkdir(parents=True)
+        (folder / "run.json").write_text(json.dumps({
+            "run_id": str(run_id),
+            "request": {"goal": goal},
+            "response": response,
+            "evaluation": {"verdict": "passed", "rule_based_checks": []},
+            "model_id": "fake",
+            "profile": {"id": "researcher"},
+            "usage": {"total_tokens": 120},
+            "duration_ms": 42.0,
+            "started_at": "2026-11-30T10:00:00Z",
+            "tool_results": [{"tool_name": "read_only_file_search", "success": True, "duration_ms": 3}],
+        }), encoding="utf-8")
+        return AgentResponse.model_validate({**response, "status": RunStatus.COMPLETED})
+
+
+def _events(text: str) -> list[dict]:
+    return [json.loads(line[len("data: "):]) for line in text.splitlines() if line.startswith("data: ")]
+
+
+class ConsoleServerTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._workspace = tempfile.TemporaryDirectory()
+        self._runtime = tempfile.TemporaryDirectory()
+        workspace = Path(self._workspace.name)
+        documents = workspace / "documents"
+        documents.mkdir()
+        (documents / "stock.txt").write_text("Stock\nNorth: 240 units\n", encoding="utf-8")
+        profile = workspace / "profile.yaml"
+        profile.write_text("id: researcher\n", encoding="utf-8")
+        self.runtime_root = Path(self._runtime.name)
+        settings = ProjectSettings(
+            workspace_root=workspace,
+            runtime_root=self.runtime_root,
+            profile_path=profile,
+            document_roots=(documents,),
+            ollama=OllamaSettings(model="fake"),
+        )
+        self.built_tiers: list[str] = []
+
+        def factory(project_settings, *, observer):
+            self.built_tiers.append(project_settings.reasoning_tier.value)
+            return _FakeEngine(observer, self.runtime_root)
+
+        page = workspace / "page"
+        page.mkdir()
+        (page / "index.html").write_text("<!doctype html><title>Console</title>", encoding="utf-8")
+        self.client = TestClient(create_app(Console(settings, engine_factory=factory), static_dir=page))
+
+    def tearDown(self) -> None:
+        self._workspace.cleanup()
+        self._runtime.cleanup()
+
+    def test_status_lists_the_model_and_the_readable_documents(self) -> None:
+        status = self.client.get("/api/status").json()
+
+        self.assertEqual(status["model"], "fake")
+        self.assertEqual([doc["name"] for doc in status["documents"]], ["stock.txt"])
+        self.assertIn("deep", status["tiers"])
+
+    def test_a_question_streams_progress_then_the_graded_result(self) -> None:
+        response = self.client.get("/api/ask", params={"q": "How much stock is at North?", "tier": "deep"})
+        events = _events(response.text)
+
+        self.assertEqual(
+            [event["type"] for event in events],
+            ["start", "model_start", "model_end", "tool_start", "tool_end", "result"],
+        )
+        result = events[-1]
+        self.assertEqual(result["verdict"], "passed")
+        self.assertEqual(result["goal"], "How much stock is at North?")
+        self.assertTrue(result["evidence"][0]["cited"])
+        self.assertEqual(result["tokens"], 120)
+        self.assertEqual(self.built_tiers, ["deep"])
+
+    def test_saved_runs_are_listed_and_reopened(self) -> None:
+        self.client.get("/api/ask", params={"q": "How much stock is at North?"})
+        history = self.client.get("/api/history").json()
+        run = self.client.get(f"/api/runs/{history[0]['run_id']}").json()
+
+        self.assertEqual(history[0]["verdict"], "passed")
+        self.assertEqual(run["answer"], "North holds 240 units. [stock.txt (lines 2-2)]")
+
+    def test_only_saved_run_ids_reach_the_file_system(self) -> None:
+        self.assertEqual(self.client.get("/api/runs/..%2F..%2Fsecrets").status_code, 404)
+        self.assertEqual(self.client.get(f"/api/runs/{uuid4()}").status_code, 404)
+
+    def test_requests_for_other_host_names_are_refused(self) -> None:
+        response = self.client.get("/api/status", headers={"host": "attacker.example"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_empty_or_oversized_questions_are_refused(self) -> None:
+        self.assertEqual(self.client.get("/api/ask", params={"q": "   "}).status_code, 422)
+        self.assertEqual(self.client.get("/api/ask", params={"q": "x" * 4001}).status_code, 422)
+
+    def test_the_page_is_served(self) -> None:
+        self.assertIn("Console", self.client.get("/").text)
+
+
+class RunPayloadTests(unittest.TestCase):
+    def test_uncited_evidence_is_marked_and_long_excerpts_are_cut(self) -> None:
+        payload = run_payload(
+            {"run_id": "r", "answer": "a", "citations": [],
+             "evidence": [{"evidence_id": "e", "source_path": "f.txt", "excerpt": "x" * 5000}]},
+            None,
+        )
+        self.assertFalse(payload["evidence"][0]["cited"])
+        self.assertEqual(len(payload["evidence"][0]["excerpt"]), 1500)
+
+
+if __name__ == "__main__":
+    unittest.main()

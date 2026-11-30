@@ -16,10 +16,13 @@ dependencies = [
   "agi-tools>=0.1.0",
   "pydantic>=2.8,<3",
   "PyYAML>=6,<7",
+  "fastapi>=0.112,<1",
+  "uvicorn>=0.30,<1",
 ]
 
 [project.scripts]
 operator-research = "operator_research_engine.app:main"
+operator-research-console = "operator_research_engine.web:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

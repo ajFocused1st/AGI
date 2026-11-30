@@ -30,12 +30,19 @@ from agi_tools import (
     ToolRegistry,
 )
 
+from .observe import ObservedModelAdapter, ObservedToolExecutor, RunObserver
 from .runtime import OperatorResearchEngine
 from .settings import ProjectSettings
 
 
-def build_engine(settings: ProjectSettings) -> OperatorResearchEngine:
-    """Bind the one-model, two-tool first slice without hidden fallbacks."""
+def build_engine(
+    settings: ProjectSettings, *, observer: RunObserver | None = None
+) -> OperatorResearchEngine:
+    """Bind the one-model, two-tool first slice without hidden fallbacks.
+
+    An observer, when given, is told of each model and tool call as it happens (for a
+    live display); it sees the calls but never changes them.
+    """
 
     routing_policy = get_routing_policy(settings.reasoning_tier)
     if settings.model_provider == "ollama":
@@ -107,8 +114,8 @@ def build_engine(settings: ProjectSettings) -> OperatorResearchEngine:
     # Exact totals and counts over spreadsheet rows, through the reader's safety checks.
     registry.register(TableCalculate(reader))
     runtime = AgentRuntime(
-        model_adapter=adapter,
-        tool_executor=registry,
+        model_adapter=adapter if observer is None else ObservedModelAdapter(adapter, observer),
+        tool_executor=registry if observer is None else ObservedToolExecutor(registry, observer),
         evaluator=RuleBasedEvaluator(),
         run_store=AtomicJsonRunStore(
             settings.runtime_root / "logs",

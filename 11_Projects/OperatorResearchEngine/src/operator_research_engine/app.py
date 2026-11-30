@@ -92,7 +92,12 @@ async def _ask(engine: object, goal: str, as_json: bool) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = build_parser().parse_args(argv)
-    return asyncio.run(_run(arguments))
+    try:
+        return asyncio.run(_run(arguments))
+    except KeyboardInterrupt:
+        # Ctrl+C is the normal way to stop mid-question; no traceback for it.
+        print("\nStopped.")
+        return 130
 
 
 if __name__ == "__main__":
