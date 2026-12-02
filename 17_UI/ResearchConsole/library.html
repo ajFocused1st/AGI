@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Document Library</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 5h6v22H5zM13 5h6v22h-6zM22 6l5 1.4-5.4 20-5-1.4z' fill='none' stroke='%235eead4' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="monitor.css">
+  <link rel="stylesheet" href="library.css">
+</head>
+<body>
+  <div class="shell monitor library viz-root">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="6"/>
+          <circle cx="16" cy="16" r="12.5" class="orbit"/>
+        </svg>
+        <div>
+          <div class="brand-name">Document Library</div>
+          <div class="brand-sub">05_Knowledge · the folders the engine reads</div>
+        </div>
+      </div>
+      <div class="vitals">
+        <a class="text-button" href="index.html">← Console</a>
+        <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch light or dark theme" title="Switch theme">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="mon-main lib-main">
+      <p class="offline-note" id="offline" hidden>The console server isn't answering. Start it from <code>11_Projects/OperatorResearchEngine</code> and reload.</p>
+
+      <section class="card add-card" aria-labelledby="add-title">
+        <header class="card-head">
+          <div>
+            <h2 id="add-title">Add a folder</h2>
+            <p class="sub">The engine reads the documents in it (PDF, Word, Excel, CSV, HTML, text). Only you can add folders here; the AI never can.</p>
+          </div>
+        </header>
+        <form id="add-form" class="add-form" autocomplete="off">
+          <label class="field">
+            <span>Name <span class="muted">(optional)</span></span>
+            <input id="add-name" type="text" maxlength="60" placeholder="e.g. Contracts 2026">
+          </label>
+          <label class="field grow">
+            <span>Folder path</span>
+            <input id="add-path" type="text" maxlength="1000" required spellcheck="false" placeholder="e.g. C:\Users\you\Documents\Contracts">
+          </label>
+          <button class="ask" id="add-button" type="submit"><span>Add folder</span></button>
+        </form>
+        <p class="form-note small" id="add-note" role="status" aria-live="polite"></p>
+        <details class="rules small">
+          <summary>What can't be added, and why</summary>
+          <ul>
+            <li>A whole drive, or your whole user folder: too broad to read safely.</li>
+            <li>Windows, Program Files, ProgramData and AppData: system files and app sign-ins.</li>
+            <li>The engine's own code and its runtime folder (logs, memory).</li>
+            <li>A folder inside, or containing, one already in the library.</li>
+            <li>Network folders (\\server\share): copy the files to this computer first.</li>
+          </ul>
+          <p>Inside any folder, secrets (.env, keys, certificates), hidden files and very large files are always skipped.</p>
+        </details>
+      </section>
+
+      <section class="lib-bar" aria-label="Library status">
+        <div class="lib-state" id="lib-state" role="status" aria-live="polite">Loading…</div>
+        <button class="text-button" id="refresh" type="button" title="Read every folder again: picks up new, changed and removed files">Read all folders again</button>
+      </section>
+
+      <section id="folders" class="folders" aria-label="Document folders"></section>
+    </main>
+  </div>
+  <script src="library.js"></script>
+</body>
+</html>

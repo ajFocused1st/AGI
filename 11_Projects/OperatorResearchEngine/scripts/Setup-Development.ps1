@@ -24,6 +24,7 @@ $SourceRoots = @(
     (Join-Path $WorkspaceRoot '06_Tools\src'),
     (Join-Path $WorkspaceRoot '03_Cognition\src'),
     (Join-Path $WorkspaceRoot '04_Memory\src'),
+    (Join-Path $WorkspaceRoot '05_Knowledge\src'),
     (Join-Path $WorkspaceRoot '07_Models\Adapters\Ollama\src'),
     (Join-Path $WorkspaceRoot '07_Models\Adapters\RunPod\src'),
     (Join-Path $WorkspaceRoot '02_Agents\Runtime\src'),

@@ -226,5 +226,104 @@ class RunPayloadTests(unittest.TestCase):
         self.assertEqual(len(payload["evidence"][0]["excerpt"]), 1500)
 
 
+class _LibraryEngine(_FakeEngine):
+    """A fake engine that reads the config folder plus the library folders it was given."""
+
+    def __init__(self, observer, runtime_root: Path, library) -> None:
+        super().__init__(observer, runtime_root)
+        self.folders = (
+            {"label": "documents1", "name": "documents", "path": "x", "origin": "config"},
+            *({"label": s.label, "name": s.name, "path": s.path, "origin": "library"} for s in library),
+        )
+        self.inventory = {folder["label"]: {"read": ["a.txt"], "skipped": []} for folder in self.folders}
+        self.scopes: list[str | None] = []
+
+    async def research(self, goal: str, asked_as: str | None = None, scope: str | None = None):
+        self.scopes.append(scope)
+        return await super().research(goal, asked_as)
+
+
+class LibraryConsoleTests(unittest.TestCase):
+    def setUp(self) -> None:
+        from unittest import mock
+
+        self._base = tempfile.TemporaryDirectory()
+        base = Path(self._base.name)
+        # Stand-ins for system folders: the temp folder itself sits in the real AppData.
+        self._env = mock.patch.dict(
+            "os.environ",
+            {key: str(base / key) for key in ("APPDATA", "LOCALAPPDATA", "ProgramData", "SystemRoot")},
+        )
+        self._env.start()
+        workspace, self.runtime_root = base / "workspace", base / "runtime"
+        documents = workspace / "documents"
+        documents.mkdir(parents=True)
+        self.runtime_root.mkdir()
+        self.contracts = base / "Contracts"
+        self.contracts.mkdir()
+        profile = workspace / "profile.yaml"
+        profile.write_text("id: researcher\n", encoding="utf-8")
+        settings = ProjectSettings(
+            workspace_root=workspace,
+            runtime_root=self.runtime_root,
+            profile_path=profile,
+            document_roots=(documents,),
+            ollama=OllamaSettings(model="fake"),
+        )
+        self.engines: list[_LibraryEngine] = []
+
+        def factory(project_settings, *, observer, library=()):
+            engine = _LibraryEngine(observer, self.runtime_root, library)
+            self.engines.append(engine)
+            return engine
+
+        self.client = TestClient(create_app(Console(settings, engine_factory=factory), static_dir=workspace))
+
+    def tearDown(self) -> None:
+        self._env.stop()
+        self._base.cleanup()
+
+    def folders(self) -> dict[str, dict]:
+        report = self.client.get("/api/library").json()
+        return {folder["label"]: folder for folder in report["folders"]}
+
+    def test_a_folder_is_added_switched_off_and_removed(self) -> None:
+        self.assertEqual(list(self.folders()), ["documents1"])
+        added = self.client.post("/api/library", json={"name": "Contracts", "path": str(self.contracts)})
+        self.assertEqual(added.status_code, 200, added.text)
+        folders = self.folders()
+        self.assertEqual(folders["contracts"]["origin"], "library")
+        self.assertEqual(folders["contracts"]["read_count"], 1)
+        self.assertEqual(
+            [f["label"] for f in self.client.get("/api/status").json()["folders"]], ["documents1", "contracts"]
+        )
+        self.assertEqual(self.client.patch("/api/library/contracts", json={"enabled": False}).status_code, 200)
+        self.assertFalse(self.folders()["contracts"]["enabled"])
+        self.assertEqual([f["label"] for f in self.engines[-1].folders], ["documents1"])
+        self.assertEqual(self.client.delete("/api/library/contracts").status_code, 200)
+        self.assertNotIn("contracts", self.folders())
+
+    def test_unsafe_folders_and_other_pages_are_refused(self) -> None:
+        refused = self.client.post("/api/library", json={"path": str(self.runtime_root)})
+        self.assertEqual(refused.status_code, 422)
+        self.assertIn("runtime folder", refused.json()["detail"])
+        foreign = self.client.post(
+            "/api/library",
+            json={"path": str(self.contracts)},
+            headers={"Origin": "http://evil.example", "Sec-Fetch-Site": "cross-site"},
+        )
+        self.assertEqual(foreign.status_code, 403)
+        self.assertEqual(self.client.delete("/api/library/nothing").status_code, 404)
+
+    def test_a_question_can_be_limited_to_one_folder(self) -> None:
+        self.client.post("/api/library", json={"name": "Contracts", "path": str(self.contracts)})
+        self.folders()  # waits for the rebuilt engine
+        body = self.client.get("/api/ask", params={"q": "How long is the lease?", "folder": "contracts"}).text
+        self.assertTrue(any(event["type"] == "result" for event in _events(body)))
+        self.assertEqual(self.engines[-1].scopes, ["contracts"])
+        unknown = _events(self.client.get("/api/ask", params={"q": "Lease?", "folder": "nowhere"}).text)
+        self.assertEqual(unknown[-1]["type"], "error")
+
+
 if __name__ == "__main__":
     unittest.main()

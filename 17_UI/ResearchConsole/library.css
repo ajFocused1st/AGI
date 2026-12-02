@@ -1,0 +1,71 @@
+/* Document Library: folder cards in the console's own chrome. */
+.lib-main { max-width: 980px; display: flex; flex-direction: column; gap: 16px; }
+
+.add-form { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--ink-2); min-width: 180px; }
+.field.grow { flex: 1 1 320px; }
+.field input {
+  font: inherit; font-size: 14px; color: var(--ink); background: var(--panel-2);
+  border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; min-width: 0;
+}
+.field input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.add-form .ask:disabled { opacity: .55; cursor: progress; }
+.form-note { min-height: 1.2em; margin: 8px 0 0; color: var(--ink-2); }
+.form-note.bad { color: var(--fail); }
+.form-note.good { color: var(--pass); }
+.rules { margin-top: 6px; color: var(--ink-2); }
+.rules summary { cursor: pointer; color: var(--sense); font-weight: 600; }
+.rules ul { margin: 8px 0 4px; padding-left: 20px; }
+.rules li { margin: 2px 0; }
+
+.lib-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.lib-state { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+.lib-state .spin {
+  width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--sense);
+  animation: lib-spin .8s linear infinite;
+}
+@keyframes lib-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .lib-state .spin { animation: none; } }
+
+.folders { display: flex; flex-direction: column; gap: 12px; }
+.folder { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; }
+.folder.off { opacity: .72; }
+.folder-title {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; min-width: 0;
+  font-family: inherit; font-size: 15px; font-weight: 650; color: var(--ink);
+  text-transform: none; letter-spacing: normal; overflow-wrap: anywhere;
+}
+.library .card-head h2 { text-transform: none; letter-spacing: normal; font-family: inherit; }
+.lib-main > * { min-width: 0; }
+.chip { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); background: var(--panel-2); }
+.chip.config { color: var(--grade); }
+.chip.warn { color: var(--warn); }
+.folder-path { grid-column: 1 / -1; font-family: var(--mono); font-size: 12.5px; color: var(--ink-2); overflow-wrap: anywhere; margin: 0; }
+.folder-counts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2); margin: 2px 0 0; }
+.folder-counts strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.count-skip strong { color: var(--warn); }
+.folder-actions { display: flex; align-items: center; gap: 6px; }
+.danger { color: var(--fail); }
+
+.switch { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-2); cursor: pointer; }
+.switch input { appearance: none; width: 34px; height: 20px; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; margin: 0; transition: background .15s; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s; }
+.switch input:checked { background: var(--sense); }
+.switch input:checked::after { transform: translateX(14px); }
+.switch input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.folder details { grid-column: 1 / -1; font-size: 13px; }
+.folder summary { cursor: pointer; color: var(--sense); font-weight: 600; font-size: 12.5px; }
+.file-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 280px; overflow: auto; border-top: 1px solid var(--line); }
+.file-list li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 2px; border-bottom: 1px solid var(--line); }
+.file-list .file { font-family: var(--mono); font-size: 12.5px; color: var(--ink); overflow-wrap: anywhere; }
+.file-list .why { color: var(--warn); font-size: 12.5px; text-align: right; }
+.empty { text-align: center; padding: 28px 16px; color: var(--ink-2); }
+
+@media (max-width: 640px) {
+  .lib-main { padding: 16px 16px 40px; }
+  .folder { grid-template-columns: minmax(0, 1fr); }
+  .folder-actions { justify-content: flex-start; }
+  .field { flex: 1 1 100%; min-width: 0; }
+  .add-form .ask { width: 100%; justify-content: center; }
+}

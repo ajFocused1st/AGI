@@ -1,6 +1,6 @@
 """Safe file access: approved folders, reading files, and turning documents into text."""
 
-from .access import SearchRoot
+from .access import SearchRoot, in_scope, search_scope
 from .document_text import PDF_SUPPORTED, DocumentTextExtractor
 from .file_reader import (
     ReadOnlyFileReader,
@@ -17,4 +17,6 @@ __all__ = [
     "ReadOnlyFileReaderInput",
     "ReadOnlyFileReaderOutput",
     "SearchRoot",
+    "in_scope",
+    "search_scope",
 ]

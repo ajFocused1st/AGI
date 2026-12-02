@@ -23,6 +23,9 @@
       <div class="vitals" id="vitals">
         <span class="vital"><span class="dot" id="pulse-dot"></span><span id="vital-state">Connecting…</span></span>
         <span class="vital mono" id="vital-model">—</span>
+        <a class="icon-button" href="library.html" aria-label="Document library" title="Document library">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 4.5l3.8 1-4 15-3.8-1z"/></svg>
+        </a>
         <a class="icon-button" href="monitor.html" aria-label="Engine health" title="Engine health">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-6 4 12 3-8 1.5 2H21"/></svg>
         </a>
@@ -82,6 +85,11 @@
         <textarea id="question" rows="2" maxlength="4000" placeholder="Ask about your documents, or the web…  e.g. “What is the total stock at the North site?”"></textarea>
         <div class="composer-bar">
           <div class="tiers" role="radiogroup" aria-label="Thinking budget" id="tiers"></div>
+          <label class="folder-pick" title="Search every document folder, or only one">
+            <span class="sr-only">Folders to search</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+            <select id="folder"><option value="">All folders</option></select>
+          </label>
           <span class="hint small muted">Enter to ask · Shift+Enter for a new line</span>
           <button class="ask" id="ask" type="submit">
             <span>Ask</span>

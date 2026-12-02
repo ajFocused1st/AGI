@@ -17,7 +17,7 @@ from pathlib import Path
 
 from agi_contracts import EvidenceReference, RiskLevel
 from agi_evaluation import finding_problems
-from agi_tools import BaseTool
+from agi_tools import BaseTool, in_scope
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .store import Finding, FindingStore
@@ -139,6 +139,8 @@ class MemoryRecall(BaseTool[MemoryRecallInput, MemoryRecallOutput]):
                         old += 1
                         continue
                 elif item.source_type == "document":
+                    if not in_scope(item.source_id.partition(":")[0]):
+                        continue  # a folder this question was not allowed to read
                     if not self._unchanged(item.source_id, item.metadata, item.source_hash):
                         changed += 1
                         continue

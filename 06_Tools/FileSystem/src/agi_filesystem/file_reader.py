@@ -23,6 +23,7 @@ from .access import (
     WINDOWS_HIDDEN_ATTRIBUTE,
     WINDOWS_REPARSE_ATTRIBUTE,
     SearchRoot,
+    in_scope,
 )
 
 
@@ -160,8 +161,8 @@ class ReadOnlyFileReader(BaseTool[ReadOnlyFileReaderInput, ReadOnlyFileReaderOut
         """Reject guessed roots or paths before dispatch, using the same safety checks."""
 
         root = self._roots.get(tool_input.root_label.casefold())
-        if root is None:
-            known = ", ".join(sorted(prepared.label for prepared in self._roots.values()))
+        if root is None or not in_scope(root.label):
+            known = ", ".join(sorted(prepared.label for prepared in self._roots.values() if in_scope(prepared.label)))
             return [f"root_label: unknown configured root (known: {known})"]
         candidate = root.path.joinpath(*tool_input.relative_path.split("/"))
         safe_candidate = self._safe_resolved_file(candidate, root)
@@ -176,7 +177,8 @@ class ReadOnlyFileReader(BaseTool[ReadOnlyFileReaderInput, ReadOnlyFileReaderOut
         with the same root and safety checks as a read; for host tools that need every line."""
 
         root = self._roots.get(root_label.casefold())
-        if root is None:
+        if root is None or not in_scope(root.label):
+            # A folder outside this question's scope is as unknown as one never approved.
             raise ToolInputError("unknown configured root label")
         candidate = root.path.joinpath(*relative_path.split("/"))
         safe_candidate = self._safe_resolved_file(candidate, root)

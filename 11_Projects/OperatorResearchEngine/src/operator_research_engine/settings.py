@@ -22,6 +22,9 @@ class OllamaSettings(BaseModel):
     # Sent as Ollama's num_ctx. Without it Ollama uses its own default (often 4,096 tokens)
     # and silently cuts off the start of any longer prompt, evidence included.
     context_tokens: int | None = Field(default=8192, ge=512, le=131_072)
+    # How long the model stays loaded between questions ("30m", "2h", "-1" = until Ollama
+    # stops). Reloading a 9B model costs several seconds on the first question after a pause.
+    keep_alive: str | None = Field(default="30m", pattern=r"^(-1|0|\d{1,4}(s|m|h))$")
 
 
 class RetrievalSettings(BaseModel):

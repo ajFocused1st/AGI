@@ -32,6 +32,8 @@ from agi_filesystem import (
     ReadOnlyFileReaderInput,
     ReadOnlyFileReaderOutput,
     SearchRoot,
+    in_scope,
+    search_scope,
 )
 from agi_filesystem import access, document_text, file_reader, table_rows
 from agi_search import (
@@ -98,4 +100,6 @@ __all__ = [
     "WebSearchConfig",
     "WebSearchInput",
     "WebSearchOutput",
+    "in_scope",
+    "search_scope",
 ]

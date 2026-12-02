@@ -10,7 +10,7 @@ from agi_agent_runtime import AgentRuntime, resolve_follow_up
 from agi_agent_runtime.requirement_defaults import infer_task_requirements
 from agi_contracts import AgentProfile, AgentRequest, AgentResponse, TaskRequirements
 from agi_memory import Conversation, FindingStore, RememberedPassage, TaughtFact
-from agi_tools import SkippedFile
+from agi_tools import SkippedFile, search_scope
 
 _SKIP_REASONS = {
     "unsupported_type": "this file type cannot be searched yet",
@@ -29,6 +29,8 @@ class OperatorResearchEngine:
         unreadable_files: tuple[SkippedFile, ...] = (),
         memory: FindingStore | None = None,
         runtime_root: Path | None = None,
+        folders: tuple[dict[str, str], ...] = (),
+        inventory: dict[str, dict[str, list]] | None = None,
     ) -> None:
         self._runtime = runtime
         self._profile = profile
@@ -39,6 +41,14 @@ class OperatorResearchEngine:
         self.runtime_root = runtime_root
         # Documents in the approved folders that no search will see.
         self.unreadable_files = unreadable_files
+        # The document folders this engine reads: label, name, path, origin (config/library).
+        self.folders = folders
+        # Per folder label: files read and files skipped (with why), as of building.
+        self.inventory = inventory or {}
+        self.built_at = datetime.now(UTC).isoformat(timespec="seconds")
+
+    def folder_labels(self) -> set[str]:
+        return {folder["label"] for folder in self.folders}
 
     @property
     def web_enabled(self) -> bool:
@@ -98,11 +108,18 @@ class OperatorResearchEngine:
         *,
         requirements: TaskRequirements | None = None,
         asked_as: str | None = None,
+        scope: str | None = None,
     ) -> AgentResponse:
         """Research one question. ``asked_as`` is the user's own wording when ``goal`` is
-        its stand-alone rewrite; it is kept in the run record."""
+        its stand-alone rewrite; it is kept in the run record. ``scope`` is the label of
+        the one document folder the user chose to search ("contracts"); every file tool
+        and memory recall then reads only that folder."""
 
+        if scope is not None and scope not in self.folder_labels():
+            raise ValueError(f"no document folder labelled {scope!r}")
         metadata = {"asked_as": asked_as} if asked_as and asked_as.strip() != goal.strip() else {}
+        if scope is not None:
+            metadata["folder_scope"] = scope
         request = AgentRequest(goal=goal, agent_profile_id=self._profile.id, metadata=metadata)
         if requirements is None:
             # Never run ungoverned: infer conservative host-side requirements.
@@ -110,7 +127,8 @@ class OperatorResearchEngine:
                 self._profile.allowed_tools if self._runtime.routing_policy.allow_tools else []
             )
             requirements = infer_task_requirements(goal, usable_tools)
-        response = await self._runtime.run(request, self._profile, requirements=requirements)
+        with search_scope({scope} if scope is not None else None):
+            response = await self._runtime.run(request, self._profile, requirements=requirements)
         self._remember(goal, response)
         return response
 

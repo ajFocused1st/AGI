@@ -22,9 +22,10 @@ from uuid import UUID
 
 from agi_agent_runtime import ReasoningTier
 from agi_contracts import AgentResponse
+from agi_knowledge import Library, SourceError
 from agi_memory import Conversation, ConversationBook, taught_fact_text
 from agi_monitoring import RunLogReader, benchmark_history, dashboard
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -52,6 +53,15 @@ class Console:
         self._engines: dict[ReasoningTier, OperatorResearchEngine] = {}
         self._building = asyncio.Lock()
         self.busy = asyncio.Lock()
+        # The folders the user approved on the Library page (05_Knowledge), kept beside the logs.
+        self.library = Library(
+            settings.runtime_root / "library" / "sources.json",
+            runtime_root=settings.runtime_root,
+            workspace_root=settings.workspace_root,
+        )
+        # A rebuild after the library changed: reading and indexing new folders takes a while.
+        self.indexing: asyncio.Task[OperatorResearchEngine] | None = None
+        self.index_error: str | None = None
         # One conversation per browser tab, for follow-up questions; memory only.
         self.conversations = ConversationBook()
         # Run-log summaries for the monitoring page, cached between requests.
@@ -62,11 +72,38 @@ class Console:
         async with self._building:
             if tier not in self._engines:
                 settings = self.settings.model_copy(update={"reasoning_tier": tier})
+                library = tuple(self.library.enabled())
+                extra = {"library": library} if library else {}
                 # Building warms the search index, which reads files: keep it off the event loop.
                 self._engines[tier] = await asyncio.to_thread(
-                    self._factory, settings, observer=self.observer
+                    self._factory, settings, observer=self.observer, **extra
                 )
             return self._engines[tier]
+
+    async def reindex(self) -> None:
+        """Drop the built engines and build the default one again, in the background.
+
+        Called after a library change or a refresh: the next engine reads the folders as
+        they are now (new and changed files are read and embedded; cached ones are reused).
+        A question already running keeps the engine it started with.
+        """
+
+        async with self._building:
+            self._engines.clear()
+        self.index_error = None
+
+        async def build() -> OperatorResearchEngine:
+            try:
+                return await self.engine()
+            except Exception as exc:  # shown on the Library page instead of failing silently
+                self.index_error = f"{type(exc).__name__}: {exc}"[:500]
+                raise
+
+        self.indexing = asyncio.create_task(build())
+
+    @property
+    def is_indexing(self) -> bool:
+        return self.indexing is not None and not self.indexing.done()
 
     @property
     def logs(self) -> Path:
@@ -195,6 +232,62 @@ def _documents(settings: ProjectSettings, limit: int = 400) -> list[dict[str, An
     return files
 
 
+MAX_LISTED_FILES = 300
+
+
+async def _engine_or_none(console: Console) -> object | None:
+    """The default engine, or None when it cannot be built (the Library page says why)."""
+
+    try:
+        return await console.engine()
+    except Exception as exc:  # noqa: BLE001 - a broken folder must not take the page down
+        console.index_error = f"{type(exc).__name__}: {exc}"[:500]
+        return None
+
+
+def _library_report(console: Console, engine: object | None) -> dict[str, Any]:
+    """Every document folder: where it came from, whether it is on, what was read and skipped."""
+
+    from .runtime import _SKIP_REASONS  # noqa: PLC0415 - shared wording with the command line
+
+    inventory: dict[str, dict[str, list]] = getattr(engine, "inventory", {}) or {}
+    built = {folder["label"]: folder for folder in getattr(engine, "folders", ())}
+    rows: list[dict[str, Any]] = []
+
+    def row(label: str, name: str, path: str, origin: str, enabled: bool, added_at: str = "") -> dict[str, Any]:
+        entry = inventory.get(label) if enabled else None
+        read = sorted(entry["read"]) if entry else []
+        skipped = [
+            {"name": item.relative_path, "reason": _SKIP_REASONS.get(item.reason, item.reason)}
+            for item in (entry["skipped"] if entry else [])
+        ]
+        return {
+            "label": label,
+            "name": name,
+            "path": path,
+            "origin": origin,
+            "enabled": enabled,
+            "available": Path(path).is_dir(),
+            "indexed": entry is not None,
+            "added_at": added_at,
+            "read_count": len(read),
+            "read": read[:MAX_LISTED_FILES],
+            "skipped": skipped[:MAX_LISTED_FILES],
+        }
+
+    for label, folder in built.items():
+        if folder.get("origin") == "config":
+            rows.append(row(label, folder["name"], folder["path"], "config", True))
+    for source in console.library.sources():
+        rows.append(row(source.label, source.name, source.path, "library", source.enabled, source.added_at))
+    return {
+        "folders": rows,
+        "indexing": console.is_indexing,
+        "error": console.index_error,
+        "built_at": getattr(engine, "built_at", None),
+    }
+
+
 def _sse(event: dict[str, Any]) -> str:
     return f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
 
@@ -258,6 +351,11 @@ def create_app(console: Console, static_dir: Path | None = None) -> FastAPI:
                 "embedding_model": settings.retrieval.embedding_model,
                 "roots": [str(path) for path in settings.document_roots],
                 "documents": _documents(settings),
+                # For the "search only" picker beside the question box.
+                "folders": [
+                    {"label": folder["label"], "name": folder["name"]}
+                    for folder in getattr(engine, "folders", ())
+                ],
                 "unreadable": [
                     {"name": item.relative_path, "reason": item.reason}
                     for item in engine.unreadable_files
@@ -310,12 +408,66 @@ def create_app(console: Console, static_dir: Path | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="no such fact")
         return JSONResponse({"forgotten": fact_id})
 
+    @app.get("/api/library")
+    async def library() -> JSONResponse:
+        engine = None if console.is_indexing else await _engine_or_none(console)
+        return JSONResponse(_library_report(console, engine))
+
+    @app.post("/api/library")
+    async def add_folder(
+        request: Request,
+        name: str = Body(default="", max_length=120),
+        path: str = Body(min_length=1, max_length=1000),
+    ) -> JSONResponse:
+        if not _same_origin(request):
+            raise HTTPException(status_code=403, detail="only this console may change the library")
+        try:
+            source = await asyncio.to_thread(
+                console.library.add, name, path, other_roots=console.settings.document_roots
+            )
+        except SourceError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        await console.reindex()
+        return JSONResponse({"added": source.label, "indexing": True})
+
+    @app.patch("/api/library/{label}")
+    async def switch_folder(label: str, request: Request, enabled: bool = Body(embed=True)) -> JSONResponse:
+        if not _same_origin(request):
+            raise HTTPException(status_code=403, detail="only this console may change the library")
+        try:
+            await asyncio.to_thread(console.library.set_enabled, label, enabled)
+        except SourceError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        await console.reindex()
+        return JSONResponse({"label": label, "enabled": enabled, "indexing": True})
+
+    @app.delete("/api/library/{label}")
+    async def remove_folder(label: str, request: Request) -> JSONResponse:
+        if not _same_origin(request):
+            raise HTTPException(status_code=403, detail="only this console may change the library")
+        try:
+            await asyncio.to_thread(console.library.remove, label)
+        except SourceError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        await console.reindex()
+        return JSONResponse({"removed": label, "indexing": True})
+
+    @app.post("/api/library/refresh")
+    async def refresh_library(request: Request) -> JSONResponse:
+        """Read every folder again: picks up new, changed and removed files."""
+
+        if not _same_origin(request):
+            raise HTTPException(status_code=403, detail="only this console may refresh the library")
+        await console.reindex()
+        return JSONResponse({"indexing": True})
+
     @app.get("/api/ask")
     async def ask(
         request: Request,
         q: str = Query(min_length=1, max_length=MAX_QUESTION_CHARACTERS),
         tier: ReasoningTier | None = None,
         conversation: str | None = Query(default=None, max_length=64),
+        folder: str | None = Query(default=None, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"),
     ) -> StreamingResponse:
         question = q.strip()
         if not question:
@@ -329,7 +481,7 @@ def create_app(console: Console, static_dir: Path | None = None) -> FastAPI:
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail="conversation must be a UUID") from exc
         return StreamingResponse(
-            _ask_stream(console, question, tier, thread),
+            _ask_stream(console, question, tier, thread, folder),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )
@@ -345,6 +497,7 @@ async def _ask_stream(
     question: str,
     tier: ReasoningTier | None,
     conversation: Conversation | None = None,
+    folder: str | None = None,
 ) -> AsyncIterator[str]:
     if console.busy.locked():
         yield _sse({"type": "waiting", "message": "Another question is running; yours is next."})
@@ -367,15 +520,21 @@ async def _ask_stream(
             engine = await console.engine(tier)
             console.observer.attach(queue.put_nowait)
 
+            # "Search only this folder": checked against the folders this engine reads.
+            if folder is not None and folder not in {item["label"] for item in getattr(engine, "folders", ())}:
+                yield _sse({"type": "error", "message": f"no document folder labelled {folder!r}"})
+                return
+            scoped = {"scope": folder} if folder is not None else {}
+
             async def answer() -> AgentResponse:
                 # A follow-up ("and the South site?") is first made to stand alone.
                 resolve = getattr(engine, "resolve", None)
                 resolved = await resolve(question, conversation) if resolve else question
                 if resolved != " ".join(question.split()):
                     queue.put_nowait({"type": "resolved", "question": resolved})
-                    response = await engine.research(resolved, asked_as=question)
+                    response = await engine.research(resolved, asked_as=question, **scoped)
                 else:
-                    response = await engine.research(resolved)
+                    response = await engine.research(resolved, **scoped)
                 if conversation is not None:
                     conversation.add(resolved, response.answer)
                 return response

@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import os
 import stat
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -35,6 +38,30 @@ DEFAULT_SENSITIVE_NAMES = frozenset(
 DEFAULT_SENSITIVE_SUFFIXES = frozenset({".cer", ".crt", ".der", ".key", ".p12", ".pem", ".pfx"})
 WINDOWS_HIDDEN_ATTRIBUTE = getattr(stat, "FILE_ATTRIBUTE_HIDDEN", 0x2)
 WINDOWS_REPARSE_ATTRIBUTE = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+
+
+# The folders one question may read, by root label; None means every approved folder.
+# Set by the host around a run (the user picked "Contracts only"), never by a model, and
+# carried into the worker threads the tools run in (asyncio.to_thread copies it).
+_SCOPE: ContextVar[frozenset[str] | None] = ContextVar("agi_search_scope", default=None)
+
+
+@contextmanager
+def search_scope(labels: frozenset[str] | set[str] | None) -> Iterator[None]:
+    """Limit every file tool to these root labels for the duration of the block."""
+
+    token = _SCOPE.set(frozenset(labels) if labels is not None else None)
+    try:
+        yield
+    finally:
+        _SCOPE.reset(token)
+
+
+def in_scope(label: str) -> bool:
+    """Whether the current question may read the folder with this root label."""
+
+    scope = _SCOPE.get()
+    return scope is None or label in scope
 
 
 class SearchRoot(BaseModel):

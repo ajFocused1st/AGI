@@ -222,6 +222,11 @@ button { font: inherit; color: inherit; }
 .tiers { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); }
 .tiers button { border: 0; background: none; padding: 4px 11px; border-radius: 7px; font-size: 12.5px; cursor: pointer; color: var(--ink-2); text-transform: capitalize; }
 .tiers button[aria-checked="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); font-weight: 600; }
+.folder-pick { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 9px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); color: var(--ink-2); max-width: 100%; }
+.folder-pick svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; flex: none; }
+.folder-pick select { border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 12.5px; padding: 3px 4px; max-width: 220px; cursor: pointer; }
+.folder-pick select:focus-visible { outline: 2px solid var(--accent, currentColor); border-radius: 6px; }
+.folder-pick select option { background: var(--panel); color: var(--ink); }
 .ask {
   display: inline-flex; align-items: center; gap: 8px; border: 0; cursor: pointer;
   padding: 9px 16px; border-radius: 12px; font-weight: 650;

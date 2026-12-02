@@ -285,6 +285,7 @@ async function loadStatus() {
     $("#ask").disabled = false;
     setVital(status.busy ? "working" : "ready", status.busy ? "Busy" : "Ready");
     drawTiers(status.tiers, status.tier);
+    drawFolders(status.folders || []);
     drawDocuments(status.documents, status.unreadable);
     setWeb(Boolean(status.web));
     setMemory(status.memory || { enabled: false, findings: 0 });
@@ -303,6 +304,22 @@ async function loadStatus() {
 function readyOrOffline() {
   if (state.online) setVital("ready", "Ready");
   else setVital("down", "Server not running");
+}
+
+// "Search only this folder": every folder the engine reads, from the Library page.
+function drawFolders(folders) {
+  const select = $("#folder");
+  const saved = store.get("console.folder") || "";
+  select.replaceChildren(
+    el("option", { value: "", text: "All folders" }),
+    ...folders.map((folder) => el("option", { value: folder.label, text: folder.name })),
+  );
+  select.value = folders.some((folder) => folder.label === saved) ? saved : "";
+  select.closest(".folder-pick").hidden = folders.length < 2;
+  if (!select.dataset.wired) {
+    select.dataset.wired = "1";
+    select.addEventListener("change", () => store.set("console.folder", select.value));
+  }
 }
 
 function drawTiers(tiers, fallback) {
@@ -597,6 +614,8 @@ function ask(question) {
   $("#ask").disabled = true;
   const params = new URLSearchParams({ q: question, conversation: state.conversation || conversationId() });
   if (state.tier) params.set("tier", state.tier);
+  const folder = $("#folder").value;
+  if (folder) params.set("folder", folder);
   const source = new EventSource(`/api/ask?${params}`);
   state.source = source;
   const ticker = setInterval(() => updateStats(), 250);

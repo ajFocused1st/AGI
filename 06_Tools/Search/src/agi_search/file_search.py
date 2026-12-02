@@ -33,6 +33,7 @@ from agi_filesystem.access import (  # noqa: F401 - re-exported for older import
     WINDOWS_REPARSE_ATTRIBUTE,
     SearchRoot,
     _decode_text,
+    in_scope,
 )
 from agi_filesystem.document_text import EXTRACTED_EXTENSIONS, MAX_DOCUMENT_BYTES, DocumentTextExtractor, locate
 from agi_filesystem.table_rows import row_matches
@@ -235,6 +236,21 @@ class ReadOnlyFileSearch(BaseTool[ReadOnlyFileSearchInput, FileSearchOutput]):
 
         return self._scan(perf_counter() + 3600)[4]
 
+    def inventory(self) -> dict[str, dict[str, list]]:
+        """Per folder (root label): the files the search reads and the ones it skips, with why.
+
+        ``{"documents1": {"read": ["notes.md", ...], "skipped": [SkippedFile, ...]}}``.
+        Reads every file once (PDF text comes from the extraction cache after the first time).
+        """
+
+        documents, _, _, _, skipped = self._scan(perf_counter() + 3600)
+        found: dict[str, dict[str, list]] = {root.label: {"read": [], "skipped": []} for root in self._roots}
+        for document in documents:
+            found.setdefault(document.root_label, {"read": [], "skipped": []})["read"].append(document.relative_path)
+        for item in skipped:
+            found.setdefault(item.root_label, {"read": [], "skipped": []})["skipped"].append(item)
+        return found
+
     def _search_sync(self, tool_input: ReadOnlyFileSearchInput) -> FileSearchOutput:
         deadline = perf_counter() + self.timeout_seconds
         effective_limit = min(tool_input.max_matches, self.config.max_matches)
@@ -326,6 +342,8 @@ class ReadOnlyFileSearch(BaseTool[ReadOnlyFileSearchInput, FileSearchOutput]):
 
         # Traversal and every file-safety check are unchanged; only matching moved below.
         for root in self._roots:
+            if not in_scope(root.label):
+                continue  # the user limited this question to other folders
             pending_directories = [root.path]
             while pending_directories:
                 if perf_counter() >= deadline:

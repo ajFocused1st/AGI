@@ -153,6 +153,20 @@ class MemoryTests(unittest.TestCase):
         self.assertFalse(denied.allowed)
         self.assertTrue(allowed.allowed and result.success)
 
+    def test_a_question_limited_to_another_folder_recalls_nothing_from_this_one(self) -> None:
+        from agi_tools import search_scope
+
+        self.store.remember(
+            question="How many litres does the North tank hold?",
+            answer="4,500 litres.",
+            run_id="run-scope",
+            passages=[document_passage()],
+        )
+        with search_scope({"contracts"}):
+            self.assertEqual(self.recall("How many litres does the North tank hold?").passages, [])
+        with search_scope({"documents1"}):
+            self.assertEqual(len(self.recall("How many litres does the North tank hold?").passages), 1)
+
     def _book_passages(self) -> list[RememberedPassage]:
         def web(path: str, location: str, excerpt: str) -> RememberedPassage:
             return RememberedPassage(

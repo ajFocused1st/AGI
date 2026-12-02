@@ -13,6 +13,7 @@ from agi_agent_runtime import (
     get_routing_policy,
 )
 from agi_contracts import AgentProfile
+from agi_knowledge import LibrarySource
 from agi_evaluation import RuleBasedEvaluator
 from agi_memory import FindingStore, MemoryRecall, MemoryRecallConfig
 from agi_ollama import OllamaAdapter, OllamaConfig
@@ -39,12 +40,16 @@ from .settings import ProjectSettings
 
 
 def build_engine(
-    settings: ProjectSettings, *, observer: RunObserver | None = None
+    settings: ProjectSettings,
+    *,
+    observer: RunObserver | None = None,
+    library: tuple[LibrarySource, ...] = (),
 ) -> OperatorResearchEngine:
     """Bind the one-model, two-tool first slice without hidden fallbacks.
 
     An observer, when given, is told of each model and tool call as it happens (for a
-    live display); it sees the calls but never changes them.
+    live display); it sees the calls but never changes them. ``library`` adds the folders
+    the user approved in the console's Library (agi_knowledge) to the config's own.
     """
 
     routing_policy = get_routing_policy(settings.reasoning_tier)
@@ -63,6 +68,7 @@ def build_engine(
                 max_tokens_per_request=settings.ollama.max_tokens,
                 think=routing_policy.native_thinking,
                 context_tokens=settings.ollama.context_tokens,
+                keep_alive=settings.ollama.keep_alive,
             )
         )
     elif settings.model_provider == "runpod":
@@ -112,6 +118,30 @@ def build_engine(
         SearchRoot(label=f"documents{index}", path=path)
         for index, path in enumerate(settings.document_roots, start=1)
     )
+    # Library folders were checked when the user added them (agi_knowledge.check_folder);
+    # one that has since gone missing is left out rather than failing the engine.
+    added = tuple(source for source in library if source.folder.is_dir())
+    document_roots += tuple(SearchRoot(label=source.label, path=source.folder) for source in added)
+    if added:
+        profile = profile.model_copy(
+            update={
+                "allowed_document_roots": [
+                    *profile.allowed_document_roots,
+                    *(str(source.folder) for source in added),
+                ]
+            }
+        )
+    configured = {f"documents{index}": path.name for index, path in enumerate(settings.document_roots, start=1)}
+    names = configured | {source.label: source.name for source in added}
+    folders = tuple(
+        {
+            "label": root.label,
+            "name": names.get(root.label, root.label),
+            "path": str(root.path),
+            "origin": "config" if root.label in configured else "library",
+        }
+        for root in document_roots
+    )
     # PDF and Word text is extracted once and cached by file hash, outside the workspace.
     extractor = DocumentTextExtractor(cache_dir=settings.runtime_root / "cache" / "documents")
     search = ReadOnlyFileSearch(
@@ -128,7 +158,9 @@ def build_engine(
             "Install it with `ollama pull <model>` or remove retrieval.embedding_model from the config."
         ) from exc
     registry.register(search)
-    unreadable_files = tuple(search.unreadable_files())
+    # What each folder holds for the search: files read, and files skipped with the reason.
+    inventory = search.inventory()
+    unreadable_files = tuple(item for entry in inventory.values() for item in entry["skipped"])
     reader = ReadOnlyFileReader(ReadOnlyFileReaderConfig(roots=document_roots), extractor=extractor)
     registry.register(reader)
     # Exact totals and counts over spreadsheet rows, through the reader's safety checks.
@@ -192,6 +224,8 @@ def build_engine(
         unreadable_files=unreadable_files,
         memory=memory,
         runtime_root=settings.runtime_root,
+        folders=folders,
+        inventory=inventory,
     )
 
 

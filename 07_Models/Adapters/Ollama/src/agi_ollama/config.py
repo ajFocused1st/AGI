@@ -28,6 +28,9 @@ class OllamaConfig(BaseModel):
     max_prompt_characters: int = Field(default=200_000, ge=1, le=1_000_000)
     context_tokens: int | None = Field(default=None, ge=512, le=131_072)
     think: bool | None = None
+    # How long Ollama keeps the model loaded after a request ("30m", "2h", "-1" = always).
+    # Unset, Ollama unloads it after 5 idle minutes and the next question waits for a reload.
+    keep_alive: str | None = Field(default=None, pattern=r"^(-1|0|\d{1,4}(s|m|h))$")
     max_response_bytes: int = Field(
         default=4 * 1024 * 1024,
         ge=1024,

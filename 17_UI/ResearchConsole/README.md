@@ -29,6 +29,13 @@ It opens `http://127.0.0.1:8765/` in your browser. Use `--port` to change the po
 - **Memory of runs**: every saved run, reopened from its run record. A run's address
   (`#run=<id>`) can be bookmarked.
 - **Budget tiers**: fast, standard, deep and max.
+- **Folder picker** beside the question box: search every document folder, or only one.
+- **Document Library** (`library.html`, the shelf icon): add document folders from
+  anywhere on this computer, switch them on or off, remove them, see which files each one
+  holds and which were skipped and why, and read all folders again after files change.
+  Folders are checked before they are added (no drives, system or program folders, app
+  data, or the engine's own folders); see `05_Knowledge/README.md`.
+- **Engine Health** (`monitor.html`): outcomes, confidence, speed and benchmark trends.
 
 ## Safety
 
@@ -40,5 +47,7 @@ to every question asked here, exactly as on the command line.
 ## Files
 
 - `index.html`, `styles.css`, `app.js`: the page; no build step and no outside downloads.
+- `library.html`, `library.css`, `library.js`: the Document Library page.
+- `monitor.html`, `monitor.css`, `monitor.js`: the Engine Health page.
 - The server is `operator_research_engine/web.py`; live events come from
   `operator_research_engine/observe.py`, which wraps the model and tools without changing them.

@@ -7,6 +7,7 @@ kind of disagreement because a user would trust it. A right answer it did not pa
 Usage (from 11_Projects/OperatorResearchEngine):
   python -m operator_research_engine.answer_key check <dataset>
   python -m operator_research_engine.answer_key run <dataset> [--config configs/real.yaml] [--runs 3]
+  python -m operator_research_engine.answer_key run <dataset> --only 27,30   (just those questions)
 """
 
 from __future__ import annotations
@@ -378,10 +379,16 @@ def _print_summary(summary: dict[str, Any]) -> None:
         )
 
 
-async def run(dataset: Dataset, config: Path, runs: int) -> Path:
+async def run(dataset: Dataset, config: Path, runs: int, only: set[int] | None = None) -> Path:
     settings = settings_for(dataset, config)
     stamp = datetime.now(UTC).strftime("%Y-%m-%d_%H%M%S")
-    directory = settings.runtime_root / "answer_keys" / dataset.name / stamp
+    folder = "answer_keys"
+    if only:
+        # A few chosen questions: kept apart, so benchmark history never reads a partial run
+        # as the dataset's score.
+        dataset = Dataset(name=dataset.name, root=dataset.root, key=[i for i in dataset.key if i["id"] in only])
+        folder = "answer_keys_partial"
+    directory = settings.runtime_root / folder / dataset.name / stamp
     directory.mkdir(parents=True, exist_ok=False)
     all_runs = []
     for number in range(1, runs + 1):
@@ -412,13 +419,26 @@ def main(argv: Iterable[str] | None = None) -> int:
     run_parser.add_argument("dataset")
     run_parser.add_argument("--config", type=Path, default=Path("configs/real.yaml"))
     run_parser.add_argument("--runs", type=int, default=1)
+    run_parser.add_argument(
+        "--only",
+        default="",
+        help="comma-separated question ids, e.g. 27,30: rerun just those (saved apart from full runs)",
+    )
     args = parser.parse_args(list(argv) if argv is not None else None)
     dataset = load_dataset(args.dataset)
     if args.command == "check":
         return 1 if check(dataset) else 0
     if args.runs < 1:
         parser.error("--runs must be at least 1")
-    asyncio.run(run(dataset, args.config, args.runs))
+    only: set[int] = set()
+    for part in filter(None, (piece.strip() for piece in args.only.split(","))):
+        if not part.isdigit():
+            parser.error(f"--only takes question ids such as 27,30; got {part!r}")
+        only.add(int(part))
+    unknown = only - {item["id"] for item in dataset.key}
+    if unknown:
+        parser.error(f"{dataset.name} has no question(s) {sorted(unknown)}")
+    asyncio.run(run(dataset, args.config, args.runs, only or None))
     return 0
 
 
