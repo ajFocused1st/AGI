@@ -55,6 +55,16 @@ class WebSettings(BaseModel):
     timeout_seconds: float = Field(default=10, ge=1, le=30)
 
 
+class MemorySettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    # Off unless the config turns it on; the agent profile must also allow memory_recall.
+    enabled: bool = False
+    # Remembered passages offered per question, and how long a web result stays usable.
+    max_passages: int = Field(default=8, ge=1, le=24)
+    max_web_age_days: int = Field(default=30, ge=1, le=3650)
+
+
 class RunPodSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -83,6 +93,7 @@ class ProjectSettings(BaseModel):
     retrieval: RetrievalSettings = Field(default_factory=RetrievalSettings)
     planning: PlanningSettings = Field(default_factory=PlanningSettings)
     web: WebSettings = Field(default_factory=WebSettings)
+    memory: MemorySettings = Field(default_factory=MemorySettings)
 
     @field_validator("model_provider")
     @classmethod

@@ -7,11 +7,13 @@ allowed_tools:
   - read_only_file_reader
   - table_calculate
   - web_search
+  - memory_recall
 permissions:
   - calculator.execute
   - filesystem.search.readonly
   - filesystem.read.readonly
   - network.web_search
+  - memory.read
 allowed_document_roots:
   - C:\AGI\12_Documents\real_v1
 max_steps: 8

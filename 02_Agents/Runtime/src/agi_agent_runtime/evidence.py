@@ -37,6 +37,9 @@ def build_evidence_bundle(
         if result.tool_name == WEB_SEARCH_TOOL:
             items.extend(_web_evidence_items(result))
             continue
+        if result.tool_name == MEMORY_TOOL:
+            items.extend(_memory_evidence_items(result))
+            continue
         if result.tool_name != "read_only_file_search":
             continue
         request = request_by_id.get(result.request_id)
@@ -301,6 +304,64 @@ def _web_evidence_items(result: ToolResult) -> list[EvidenceItem]:
                     ),
                     **({"page_age": _sanitize_excerpt(age)[:40]} if isinstance(age, str) and age.strip() else {}),
                 },
+            )
+        )
+    return items
+
+
+MEMORY_TOOL = "memory_recall"
+
+
+def _memory_evidence_items(result: ToolResult) -> list[EvidenceItem]:
+    """Remembered passages, already re-checked by the tool, as ordinary evidence.
+
+    They keep their original source (the same document id and path, or the same web
+    address), so the grader checks them exactly like a fresh search result and the file
+    reader can open the document they came from.
+    """
+
+    query = result.output.get("query")
+    passages = result.output.get("passages")
+    if not isinstance(query, str) or not query.strip() or not isinstance(passages, list):
+        return []
+    items: list[EvidenceItem] = []
+    for entry in passages:
+        if not isinstance(entry, dict):
+            continue
+        source_type = entry.get("source_type")
+        source_hash = entry.get("content_sha256")
+        source_id = entry.get("source_id")
+        excerpt = _sanitize_excerpt(str(entry.get("excerpt", "")))
+        raw_metadata = entry.get("metadata")
+        if (
+            source_type not in {"document", "web"}
+            or not isinstance(source_hash, str)
+            or len(source_hash) != 64
+            or not isinstance(source_id, str)
+            or not source_id
+            or not excerpt
+            or not isinstance(raw_metadata, dict)
+        ):
+            continue
+        metadata = {
+            key: value
+            for key, value in raw_metadata.items()
+            if key in {"relative_path", "url", "location", "document_title", "page_age", "line_start", "line_end"}
+            and isinstance(value, (str, int))
+        }
+        metadata["relative_path"] = str(metadata.get("relative_path") or entry.get("source_path") or source_id)[:2000]
+        metadata["remembered_at"] = str(entry.get("remembered_at", ""))[:40]
+        metadata["first_retrieved_at"] = str(raw_metadata.get("first_retrieved_at") or entry.get("remembered_at", ""))[:40]
+        metadata["past_question"] = _sanitize_excerpt(str(entry.get("past_question", "")))[:300]
+        items.append(
+            EvidenceItem(
+                source_id=safe_source_id(source_id),
+                source_hash=source_hash,
+                source_type=source_type,
+                excerpt=excerpt,
+                retrieval_query=query[:200],
+                retrieval_tool=result.tool_name,
+                metadata=metadata,
             )
         )
     return items

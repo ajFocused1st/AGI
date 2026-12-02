@@ -177,6 +177,18 @@ def _sse(event: dict[str, Any]) -> str:
     return f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
 
 
+def _memory_status(engine: object) -> dict[str, object]:
+    """Whether verified-findings memory is on, and how many findings it holds."""
+
+    if not getattr(engine, "memory_enabled", False):
+        return {"enabled": False, "findings": 0}
+    try:
+        count = engine.memory.count()  # type: ignore[attr-defined]
+    except Exception:  # an unreadable memory file must not break the status call
+        count = 0
+    return {"enabled": True, "findings": count}
+
+
 def create_app(console: Console, static_dir: Path | None = None) -> FastAPI:
     app = FastAPI(title="Research Console", docs_url=None, redoc_url=None, openapi_url=None)
     # Refuses requests addressed to any other host name, so a web page cannot reach the
@@ -204,6 +216,7 @@ def create_app(console: Console, static_dir: Path | None = None) -> FastAPI:
                 ],
                 "busy": console.busy.locked(),
                 "web": bool(getattr(engine, "web_enabled", False)),
+                "memory": _memory_status(engine),
             }
         )
 

@@ -47,7 +47,7 @@ const GLYPHS = {
 const NODES = {
   brain: { x: 320, y: 78, r: 31, label: "Brain", sub: "model" },
   grader: { x: 545, y: 78, r: 25, label: "Grader", sub: "checks facts" },
-  memory: { x: 95, y: 78, r: 23, label: "Memory", sub: "not built yet", dormant: true },
+  memory: { x: 95, y: 78, r: 23, label: "Memory", sub: "verified findings" },
   search: { x: 150, y: 178, r: 25, label: "Senses", sub: "search" },
   reader: { x: 270, y: 196, r: 25, label: "Reader", sub: "reads files" },
   table: { x: 390, y: 196, r: 25, label: "Table maths", sub: "sums rows" },
@@ -55,7 +55,7 @@ const NODES = {
   web: { x: 45, y: 196, r: 21, label: "Web", sub: "searches online" },
 };
 const LINKS = [
-  ["brain", "grader"], ["brain", "memory", true], ["brain", "search"], ["brain", "reader"],
+  ["brain", "grader"], ["brain", "memory"], ["brain", "search"], ["brain", "reader"],
   ["brain", "table"], ["brain", "calc"], ["search", "web"],
 ];
 const TOOL_NODE = {
@@ -64,6 +64,7 @@ const TOOL_NODE = {
   table_calculate: "table",
   calculator: "calc",
   web_search: "web",
+  memory_recall: "memory",
 };
 const TOOL_LABEL = {
   read_only_file_search: "Searched the documents",
@@ -71,6 +72,7 @@ const TOOL_LABEL = {
   table_calculate: "Calculated over table rows",
   calculator: "Calculated",
   web_search: "Searched the web",
+  memory_recall: "Recalled verified findings",
 };
 const PHASE_LABEL = {
   plan: "Planning the research",
@@ -144,9 +146,21 @@ function drawMap() {
     attachTip(group, () => (group.classList.contains("dormant")
       ? (key === "web"
         ? "Web: switched off. Turn on web.enabled in the config and add BRAVE_SEARCH_API_KEY to .env."
-        : `${spec.label}: part of the planned body, not built yet.`)
+        : key === "memory"
+          ? "Memory: switched off. Turn on memory.enabled in the config."
+          : `${spec.label}: part of the planned body, not built yet.`)
       : nodeTip(key)));
   }
+}
+
+function setMemory(memory) {
+  const node = map.nodes.memory;
+  if (!node) return;
+  node.group.classList.toggle("dormant", !memory.enabled);
+  node.sub.textContent = memory.enabled
+    ? `${memory.findings} finding${memory.findings === 1 ? "" : "s"}`
+    : "switched off";
+  map.links["brain-memory"]?.classList.toggle("dormant", !memory.enabled);
 }
 
 function setWeb(on) {
@@ -165,6 +179,7 @@ function nodeTip(key) {
     reader: "Reads a stretch of one file, with page and line locations.",
     table: "Computes totals, counts and extremes over spreadsheet rows exactly.",
     calc: "Safe arithmetic, so the model never has to guess a number.",
+    memory: "Remembers the cited passages of answers that passed grading. A similar question recalls them first, after re-checking that the file is unchanged (web results expire after 30 days).",
     web: "Searches the web (Brave) when your documents don't hold the answer, or when you ask for the web. Web results are checked like documents.",
   }[key];
 }
@@ -271,6 +286,7 @@ async function loadStatus() {
     drawTiers(status.tiers, status.tier);
     drawDocuments(status.documents, status.unreadable);
     setWeb(Boolean(status.web));
+    setMemory(status.memory || { enabled: false, findings: 0 });
     return true;
   } catch (error) {
     state.online = false;
@@ -696,8 +712,9 @@ function drawEvidence(evidence) {
   const shown = evidence.filter((item) => filter === "all" || item.cited);
   $("#evidence").replaceChildren(...shown.map((item) => {
     const computed = item.tool === "calculator" || item.tool === "table_calculate";
-    const web = item.tool === "web_search" && /^https?:\/\//.test(item.source || "");
-    const badge = computed ? "computed" : item.cited ? "cited" : "found";
+    const remembered = item.tool === "memory_recall";
+    const web = (item.tool === "web_search" || remembered) && /^https?:\/\//.test(item.source || "");
+    const badge = (computed ? "computed" : item.cited ? "cited" : "found") + (remembered ? " · remembered" : "");
     return el("article", { class: `ev${web ? " web" : ""}`, "data-id": item.id, "data-source": item.source },
       el("div", { class: "ev-top" },
         el("span", { class: `badge${computed ? " computed" : ""}`, text: web ? `${badge} · web` : badge }),

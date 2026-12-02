@@ -14,6 +14,7 @@ from agi_agent_runtime import (
 )
 from agi_contracts import AgentProfile
 from agi_evaluation import RuleBasedEvaluator
+from agi_memory import FindingStore, MemoryRecall, MemoryRecallConfig
 from agi_ollama import OllamaAdapter, OllamaConfig
 from agi_runpod import RunPodAdapter, RunPodConfig
 from agi_tools import (
@@ -94,6 +95,12 @@ def build_engine(
         profile = profile.model_copy(
             update={"allowed_tools": [name for name in profile.allowed_tools if name != WEB_SEARCH_TOOL]}
         )
+    # Memory likewise: the profile allowing memory_recall and the config switching it on.
+    use_memory = settings.memory.enabled and MEMORY_TOOL in profile.allowed_tools
+    if not use_memory and MEMORY_TOOL in profile.allowed_tools:
+        profile = profile.model_copy(
+            update={"allowed_tools": [name for name in profile.allowed_tools if name != MEMORY_TOOL]}
+        )
     configured_roots = tuple(str(path) for path in settings.document_roots)
     profile_roots = tuple(str(Path(path).resolve()) for path in profile.allowed_document_roots)
     if set(configured_roots) != set(profile_roots):
@@ -126,6 +133,20 @@ def build_engine(
     registry.register(reader)
     # Exact totals and counts over spreadsheet rows, through the reader's safety checks.
     registry.register(TableCalculate(reader))
+    memory = None
+    if use_memory:
+        # Kept outside the workspace, beside the run logs.
+        memory = FindingStore(settings.runtime_root / "memory" / "findings.sqlite3")
+        registry.register(
+            MemoryRecall(
+                memory,
+                MemoryRecallConfig(
+                    roots={root.label: root.path for root in document_roots},
+                    max_passages=settings.memory.max_passages,
+                    max_web_age_days=settings.memory.max_web_age_days,
+                ),
+            )
+        )
     if use_web:
         assert settings.web.api_key is not None
         registry.register(
@@ -156,17 +177,20 @@ def build_engine(
         # or a different temperature than the config names.
         temperature=provider_settings.temperature,
         max_output_tokens=provider_settings.max_tokens,
-        tool_call_limits={WEB_SEARCH_TOOL: settings.web.max_searches_per_question},
+        tool_call_limits={WEB_SEARCH_TOOL: settings.web.max_searches_per_question, MEMORY_TOOL: 1},
     )
     run_host_precheck(
         policy=routing_policy,
         profile=profile,
         tools=registry.tools,
     )
-    return OperatorResearchEngine(runtime=runtime, profile=profile, unreadable_files=unreadable_files)
+    return OperatorResearchEngine(
+        runtime=runtime, profile=profile, unreadable_files=unreadable_files, memory=memory
+    )
 
 
 WEB_SEARCH_TOOL = "web_search"
+MEMORY_TOOL = "memory_recall"
 
 
 def _embedder(settings: ProjectSettings) -> OllamaPassageEmbedder | None:

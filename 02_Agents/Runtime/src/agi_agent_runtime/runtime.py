@@ -74,6 +74,8 @@ from .run_store import AtomicJsonRunStore
 
 HOST_RETRIEVAL_TOOL = "read_only_file_search"
 TABLE_TOOL = "table_calculate"
+# Verified findings from past runs, re-checked against their sources before use.
+MEMORY_TOOL = "memory_recall"
 # Questions whose answer is an extreme or an average over table rows: a search shows only
 # a few rows, so the exact value must come from table_calculate over the whole sheet.
 _ASKS_FOR_TABLE_EXTREME = re.compile(
@@ -375,6 +377,11 @@ class AgentRuntime:
             state.host_actions.append(
                 {"action": "host_question_search", "tool_name": question_search.tool_name}
             )
+        recall = self._host_memory_recall(state)
+        if recall is not None:
+            # First, so remembered evidence is in place before anything new is searched.
+            state.tool_call_drafts = [recall, *state.tool_call_drafts]
+            state.host_actions.append({"action": "host_memory_recall", "tool_name": MEMORY_TOOL})
         web_request = self._host_web_request(state)
         if web_request is not None:
             state.tool_call_drafts = [*state.tool_call_drafts, web_request]
@@ -392,6 +399,22 @@ class AgentRuntime:
             and WEB_SEARCH_TOOL in self._allowed_capabilities(state)
             and state.requirements.maximum_tool_calls != 0
         )
+
+    def _host_memory_recall(self, state: _RunState) -> ToolCallDraft | None:
+        """Recall past verified findings for this question, once, when memory is allowed."""
+
+        query = " ".join(state.request.goal.split())[:400].strip()
+        if (
+            not query
+            or state.dispatch_blocked
+            or not self._routing_policy.allow_tools
+            or not self._routing_policy.allow_retrieval
+            or MEMORY_TOOL not in self._allowed_capabilities(state)
+            or state.requirements.maximum_tool_calls == 0
+            or any(item.tool_name == MEMORY_TOOL for item in state.tool_call_drafts)
+        ):
+            return None
+        return ToolCallDraft(tool_name=MEMORY_TOOL, arguments={"query": query}, purpose="host_memory_recall")
 
     def _host_web_request(self, state: _RunState) -> ToolCallDraft | None:
         """A web search when the question itself asks for one ("search the web for ...")."""

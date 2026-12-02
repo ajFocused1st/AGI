@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import sqlite3
+from datetime import UTC, datetime
+
 from agi_agent_runtime import AgentRuntime
 from agi_agent_runtime.requirement_defaults import infer_task_requirements
 from agi_contracts import AgentProfile, AgentRequest, AgentResponse, TaskRequirements
+from agi_memory import FindingStore, RememberedPassage
 from agi_tools import SkippedFile
 
 _SKIP_REASONS = {
@@ -22,9 +26,13 @@ class OperatorResearchEngine:
         runtime: AgentRuntime,
         profile: AgentProfile,
         unreadable_files: tuple[SkippedFile, ...] = (),
+        memory: FindingStore | None = None,
     ) -> None:
         self._runtime = runtime
         self._profile = profile
+        # Verified findings: written after an answer passes grading, recalled by the
+        # memory_recall tool. None when memory is switched off.
+        self.memory = memory
         # Documents in the approved folders that no search will see.
         self.unreadable_files = unreadable_files
 
@@ -33,6 +41,12 @@ class OperatorResearchEngine:
         """Whether this engine may search the web (configured on and allowed by the profile)."""
 
         return "web_search" in self._profile.allowed_tools
+
+    @property
+    def memory_enabled(self) -> bool:
+        """Whether this engine recalls and records verified findings."""
+
+        return self.memory is not None and "memory_recall" in self._profile.allowed_tools
 
     def unreadable_files_notice(self) -> str | None:
         """One line per document the search cannot read, or None when it reads them all."""
@@ -58,4 +72,63 @@ class OperatorResearchEngine:
                 self._profile.allowed_tools if self._runtime.routing_policy.allow_tools else []
             )
             requirements = infer_task_requirements(goal, usable_tools)
-        return await self._runtime.run(request, self._profile, requirements=requirements)
+        response = await self._runtime.run(request, self._profile, requirements=requirements)
+        self._remember(goal, response)
+        return response
+
+    def _remember(self, goal: str, response: AgentResponse) -> None:
+        """Keep the cited document and web passages of an answer that passed grading."""
+
+        if self.memory is None or response.evaluation is None:
+            return
+        if response.evaluation.verdict.value != "passed" or response.status.value != "completed":
+            return
+        passages = remembered_passages(response)
+        if not passages:
+            return
+        try:
+            self.memory.remember(
+                question=goal, answer=response.answer, run_id=str(response.run_id), passages=passages
+            )
+        except (sqlite3.Error, OSError):
+            pass  # memory is an aid: a full disk or locked file must not lose the answer
+
+
+_KEPT_METADATA = ("relative_path", "url", "location", "document_title", "page_age", "line_start", "line_end")
+
+
+def remembered_passages(response: AgentResponse) -> list[RememberedPassage]:
+    """The cited passages worth remembering: documents and web results, not calculations."""
+
+    cited = {citation.evidence_id for citation in response.citations}
+    now = datetime.now(UTC)
+    passages: list[RememberedPassage] = []
+    for item in response.evidence:
+        source_type = item.metadata.get("source_type", "document")
+        if item.evidence_id not in cited or source_type not in {"document", "web"}:
+            continue
+        if not item.excerpt or not item.content_sha256:
+            continue
+        retrieved_at = now
+        first = item.metadata.get("first_retrieved_at")
+        if isinstance(first, str) and first:
+            try:
+                retrieved_at = datetime.fromisoformat(first)  # a web result keeps its real age
+            except ValueError:
+                pass
+        metadata = {key: item.metadata[key] for key in _KEPT_METADATA if key in item.metadata}
+        metadata["first_retrieved_at"] = retrieved_at.isoformat()
+        tool = str(item.metadata.get("retrieval_tool") or "")
+        passages.append(
+            RememberedPassage(
+                source_type=str(source_type),
+                source_id=item.source_id,
+                source_path=item.source_path,
+                excerpt=item.excerpt,
+                source_hash=item.content_sha256,
+                retrieval_tool=tool,
+                retrieved_at=retrieved_at,
+                metadata=metadata,
+            )
+        )
+    return passages

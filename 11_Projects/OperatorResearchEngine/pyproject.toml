@@ -11,6 +11,7 @@ dependencies = [
   "agi-agent-runtime>=0.1.0",
   "agi-contracts>=0.1.0",
   "agi-evaluation>=0.1.0",
+  "agi-memory>=0.1.0",
   "agi-ollama>=0.1.0",
   "agi-runpod>=0.1.0",
   "agi-tools>=0.1.0",

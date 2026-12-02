@@ -24,6 +24,12 @@ web:
   results_per_search: 5
   max_searches_per_question: 2
   max_searches_per_day: 100
+memory:
+  # Verified findings: cited passages of answers that passed grading, kept in
+  # C:\AGI_Runtime\memory and re-checked against the current file before reuse.
+  enabled: true
+  max_passages: 8
+  max_web_age_days: 30
 runpod:
   endpoint_id: ""
   model: qwen3-32b-awq
