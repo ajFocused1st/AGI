@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from agi_agent_runtime import AgentRuntime, resolve_follow_up
 from agi_agent_runtime.requirement_defaults import infer_task_requirements
 from agi_contracts import AgentProfile, AgentRequest, AgentResponse, TaskRequirements
-from agi_memory import Conversation, FindingStore, RememberedPassage
+from agi_memory import Conversation, FindingStore, RememberedPassage, TaughtFact
 from agi_tools import SkippedFile
 
 _SKIP_REASONS = {
@@ -61,6 +61,19 @@ class OperatorResearchEngine:
             for item in self.unreadable_files
         ]
         return "\n".join(lines)
+
+    def teach(self, text: str) -> TaughtFact:
+        """Store a fact the user stated ("remember that ..."); recalled as its own source."""
+
+        if not self.memory_enabled or self.memory is None:
+            raise ValueError("memory is switched off in this configuration (memory.enabled)")
+        return self.memory.teach(text)
+
+    def facts(self) -> list[TaughtFact]:
+        return self.memory.facts() if self.memory_enabled and self.memory is not None else []
+
+    def forget_fact(self, fact_id: int) -> bool:
+        return bool(self.memory_enabled and self.memory is not None and self.memory.forget_fact(fact_id))
 
     async def resolve(self, goal: str, conversation: Conversation | None) -> str:
         """The question made to stand alone using the conversation so far (or unchanged).

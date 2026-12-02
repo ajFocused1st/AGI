@@ -21,8 +21,8 @@ from uuid import UUID
 
 from agi_agent_runtime import ReasoningTier
 from agi_contracts import AgentResponse
-from agi_memory import Conversation, ConversationBook
-from fastapi import FastAPI, HTTPException, Query
+from agi_memory import Conversation, ConversationBook, taught_fact_text
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -95,6 +95,7 @@ def run_payload(response: dict[str, Any], record: dict[str, Any] | None) -> dict
                 "locator": item.get("locator"),
                 "excerpt": (item.get("excerpt") or "")[:EXCERPT_CHARACTERS],
                 "tool": metadata.get("retrieval_tool"),
+                "source_type": metadata.get("source_type", "document"),
                 "cited": item.get("evidence_id") in cited,
             }
         )
@@ -185,12 +186,38 @@ def _memory_status(engine: object) -> dict[str, object]:
     """Whether verified-findings memory is on, and how many findings it holds."""
 
     if not getattr(engine, "memory_enabled", False):
-        return {"enabled": False, "findings": 0}
+        return {"enabled": False, "findings": 0, "facts": 0}
     try:
         count = engine.memory.count()  # type: ignore[attr-defined]
+        facts = len(engine.facts())  # type: ignore[attr-defined]
     except Exception:  # an unreadable memory file must not break the status call
-        count = 0
-    return {"enabled": True, "findings": count}
+        count = facts = 0
+    return {"enabled": True, "findings": count, "facts": facts}
+
+
+def _same_origin(request: Request) -> bool:
+    """False for requests another web page made: they must not teach, forget or ask.
+
+    Browsers mark such requests (Sec-Fetch-Site, Origin); the page's own requests and
+    non-browser clients pass.
+    """
+
+    site = request.headers.get("sec-fetch-site")
+    if site and site not in {"same-origin", "none"}:
+        return False
+    origin = request.headers.get("origin")
+    if origin:
+        host = request.headers.get("host", "")
+        return origin in {f"http://{host}", f"https://{host}"}
+    return True
+
+
+def _fact_json(fact: object) -> dict[str, object]:
+    return {
+        "id": fact.fact_id,  # type: ignore[attr-defined]
+        "text": fact.text,  # type: ignore[attr-defined]
+        "created_at": fact.created_at.isoformat(),  # type: ignore[attr-defined]
+    }
 
 
 def create_app(console: Console, static_dir: Path | None = None) -> FastAPI:
@@ -235,8 +262,23 @@ def create_app(console: Console, static_dir: Path | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="no saved run with that id")
         return JSONResponse(run_payload(record.get("response") or {}, record))
 
+    @app.get("/api/facts")
+    async def facts() -> JSONResponse:
+        engine = await console.engine()
+        return JSONResponse([_fact_json(fact) for fact in getattr(engine, "facts", list)()])
+
+    @app.delete("/api/facts/{fact_id}")
+    async def forget_fact(fact_id: int, request: Request) -> JSONResponse:
+        if not _same_origin(request):
+            raise HTTPException(status_code=403, detail="only this console may change its memory")
+        engine = await console.engine()
+        if not engine.forget_fact(fact_id):
+            raise HTTPException(status_code=404, detail="no such fact")
+        return JSONResponse({"forgotten": fact_id})
+
     @app.get("/api/ask")
     async def ask(
+        request: Request,
         q: str = Query(min_length=1, max_length=MAX_QUESTION_CHARACTERS),
         tier: ReasoningTier | None = None,
         conversation: str | None = Query(default=None, max_length=64),
@@ -244,6 +286,8 @@ def create_app(console: Console, static_dir: Path | None = None) -> FastAPI:
         question = q.strip()
         if not question:
             raise HTTPException(status_code=422, detail="the question is empty")
+        if not _same_origin(request):
+            raise HTTPException(status_code=403, detail="questions must come from this console")
         thread: Conversation | None = None
         if conversation:
             try:
@@ -274,6 +318,17 @@ async def _ask_stream(
         queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
         task: asyncio.Task[AgentResponse] | None = None
         try:
+            fact = taught_fact_text(question)
+            if fact is not None:
+                # "remember that ..." teaches a fact; nothing is researched.
+                engine = await console.engine(tier)
+                try:
+                    stored = engine.teach(fact)
+                except ValueError as exc:
+                    yield _sse({"type": "error", "message": str(exc)})
+                else:
+                    yield _sse({"type": "taught", "fact": _fact_json(stored)})
+                return
             yield _sse({"type": "start", "question": question, "tier": (tier or console.settings.reasoning_tier).value})
             engine = await console.engine(tier)
             console.observer.attach(queue.put_nowait)

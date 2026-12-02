@@ -337,8 +337,8 @@ class RuleBasedEvaluator:
             item
             for item in cited_evidence
             if item.metadata.get("retrieval_tool") == "read_only_file_search"
-            # Web results are checked exactly like document passages.
-            or item.metadata.get("source_type", "document") in {"document", "web"}
+            # Web results and facts the user taught are checked like document passages.
+            or item.metadata.get("source_type", "document") in {"document", "web", "taught"}
         ]
         if not document_items:
             return True, "No document evidence was cited."

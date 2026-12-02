@@ -35,3 +35,15 @@ Questions with no referring words cost no extra model call.
 - Console: one conversation per browser tab; **New** starts a fresh one. The page shows
   "Understood as: …" under a rewritten question.
 - Command line (interactive mode): follow-ups work in one session; type `new` to reset.
+
+## Facts you teach it
+
+"remember that my main site is North" (also "remember: …") stores a fact in the same
+SQLite file. A later question about the same subject recalls it through `memory_recall`
+as its own source, **Taught by you (fact N)**, and the grader checks the answer against
+it like any passage. Facts are never copied into verified findings, so forgetting a fact
+removes it completely.
+
+- Console: type "remember that …" in the question box; the rail lists the facts, with ×
+  to forget one. Requests from other web pages are refused.
+- Command line: `remember that …`, `facts` to list, `forget fact 3` to remove one.

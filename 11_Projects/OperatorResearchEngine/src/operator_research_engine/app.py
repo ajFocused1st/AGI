@@ -7,7 +7,7 @@ import sys
 import asyncio
 from collections.abc import Sequence
 
-from agi_memory import Conversation
+from agi_memory import Conversation, taught_fact_text
 
 from .dependencies import build_engine
 from .settings import load_settings
@@ -45,6 +45,7 @@ async def _run(arguments: argparse.Namespace) -> int:
             return 1
     print("Ask a question (press Enter on an empty line, or type exit, to quit).")
     print("Follow-ups work: ask 'and the South site?' after a question. Type new to start over.")
+    print("Teach it: 'remember that ...'. Type facts to list them, 'forget fact 3' to remove one.")
     conversation = Conversation()
     while True:
         try:
@@ -58,11 +59,42 @@ async def _run(arguments: argparse.Namespace) -> int:
             conversation.clear()
             print("Started a new conversation.")
             continue
+        if _fact_command(engine, goal):
+            continue
         print("Researching...")
         try:
             await _ask(engine, goal, arguments.json, conversation=conversation)
         except Exception as error:  # keep the session alive after one failed question
             print(f"error: {type(error).__name__}: {error}")
+
+
+def _fact_command(engine: object, message: str) -> bool:
+    """Handle "remember that ...", "facts" and "forget fact N"; True if it was one."""
+
+    folded = message.casefold().strip()
+    try:
+        if folded == "facts":
+            facts = engine.facts()  # type: ignore[attr-defined]
+            print("\n".join(f"  {fact.fact_id}. {fact.text}" for fact in facts) or "No taught facts yet.")
+            return True
+        if folded.startswith("forget fact "):
+            number = folded.removeprefix("forget fact ").strip().lstrip("#")
+            if not number.isdigit():
+                print("Say 'forget fact' and the fact's number, e.g. forget fact 3.")
+            elif engine.forget_fact(int(number)):  # type: ignore[attr-defined]
+                print(f"Forgot fact {number}.")
+            else:
+                print(f"There is no fact {number}.")
+            return True
+        fact = taught_fact_text(message)
+        if fact is not None:
+            stored = engine.teach(fact)  # type: ignore[attr-defined]
+            print(f"I'll remember (fact {stored.fact_id}): {stored.text}")
+            return True
+    except ValueError as error:
+        print(error)
+        return True
+    return False
 
 
 def _read_question() -> str:

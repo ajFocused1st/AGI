@@ -29,8 +29,10 @@ TANKS = "# Tank Register\n\n[T1] The North tank holds 4500 litres of water.\n\n[
 class CitingModel:
     """Plans a search, then answers from the passage about the North tank, citing it."""
 
-    def __init__(self) -> None:
+    def __init__(self, keyword: str = "North tank", answer: str = "The North tank holds 4500 litres of water.") -> None:
         self.phases: list[str] = []
+        self.keyword = keyword
+        self.answer = answer
 
     async def generate(self, request: ModelRequest) -> ModelResponse:
         phase = str(request.metadata["phase"])
@@ -42,12 +44,10 @@ class CitingModel:
             }
         elif phase.startswith("answer"):
             payload = json.loads(request.messages[-1].content)
-            north = next(item for item in payload["evidence"] if "North tank" in item["excerpt"])
+            north = next(item for item in payload["evidence"] if self.keyword in item["excerpt"])
             structured = {
-                "answer": "The North tank holds 4500 litres of water.",
-                "claims": [
-                    {"text": "The North tank holds 4500 litres of water.", "evidence_ids": [north["evidence_id"]]}
-                ],
+                "answer": self.answer,
+                "claims": [{"text": self.answer, "evidence_ids": [north["evidence_id"]]}],
                 "cited_evidence_ids": [north["evidence_id"]],
             }
         else:
@@ -74,13 +74,13 @@ class MemoryEngineTests(unittest.TestCase):
     def tearDown(self) -> None:
         self._folder.cleanup()
 
-    def engine(self) -> tuple[OperatorResearchEngine, CitingModel]:
+    def engine(self, model: CitingModel | None = None) -> tuple[OperatorResearchEngine, CitingModel]:
         roots = (SearchRoot(label="documents1", path=self.documents),)
         registry = ToolRegistry()
         registry.register(ReadOnlyFileSearch(ReadOnlyFileSearchConfig(roots=roots)))
         registry.register(ReadOnlyFileReader(ReadOnlyFileReaderConfig(roots=roots)))
         registry.register(MemoryRecall(self.store, MemoryRecallConfig(roots={"documents1": self.documents})))
-        model = CitingModel()
+        model = model or CitingModel()
         runtime = AgentRuntime(
             model_adapter=model,
             tool_executor=registry,
@@ -131,6 +131,21 @@ class MemoryEngineTests(unittest.TestCase):
         self.assertEqual(self.recalled(record), [])
         memory_result = next(result for result in record.tool_results if result.tool_name == "memory_recall")
         self.assertEqual(memory_result.output["dropped_changed_files"], 1)
+
+    def test_a_taught_fact_is_cited_as_its_own_source_and_not_copied_into_findings(self) -> None:
+        engine, _ = self.engine()
+        fact = engine.teach("The South tank is painted green.")
+        model = CitingModel(keyword="painted green", answer="The South tank is painted green.")
+        engine, _ = self.engine(model)
+        response = asyncio.run(engine.research("What colour is the South tank painted?"))
+
+        self.assertEqual(response.evaluation.verdict.value, "passed")
+        cited = {citation.evidence_id for citation in response.citations}
+        sources = [item.source_path for item in response.evidence if item.evidence_id in cited]
+        self.assertEqual(sources, [f"Taught by you (fact {fact.fact_id})"])
+        self.assertEqual(remembered_passages(response), [])  # facts live only in the facts list
+        self.assertTrue(engine.forget_fact(fact.fact_id))
+        self.assertEqual(engine.facts(), [])
 
     def test_only_cited_document_and_web_passages_are_kept(self) -> None:
         response, _ = self.ask("How many litres does the North tank hold?")

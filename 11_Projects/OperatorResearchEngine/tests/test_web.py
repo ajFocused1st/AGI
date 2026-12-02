@@ -23,6 +23,22 @@ class _FakeEngine:
     def __init__(self, observer, runtime_root: Path) -> None:
         self._observer = observer
         self._runtime_root = runtime_root
+        self._facts: dict[int, object] = {}
+
+    def teach(self, text: str):
+        from datetime import UTC, datetime
+
+        from agi_memory import TaughtFact
+
+        fact = TaughtFact(len(self._facts) + 1, text, datetime.now(UTC))
+        self._facts[fact.fact_id] = fact
+        return fact
+
+    def facts(self) -> list:
+        return list(self._facts.values())
+
+    def forget_fact(self, fact_id: int) -> bool:
+        return self._facts.pop(fact_id, None) is not None
 
     async def resolve(self, question: str, conversation) -> str:
         if conversation is not None and conversation.turns and question.startswith("And "):
@@ -143,6 +159,28 @@ class ConsoleServerTests(unittest.TestCase):
         self.assertEqual(
             self.client.get("/api/ask", params={"q": "x", "conversation": "../not-an-id"}).status_code, 422
         )
+
+    def test_remember_that_teaches_a_fact_without_researching(self) -> None:
+        events = _events(self.client.get("/api/ask", params={"q": "remember that my main site is North"}).text)
+        self.assertEqual([event["type"] for event in events], ["taught"])
+        self.assertEqual(events[0]["fact"]["text"], "my main site is North")
+        facts = self.client.get("/api/facts").json()
+        self.assertEqual([fact["text"] for fact in facts], ["my main site is North"])
+
+        cross_site = {"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example"}
+        self.assertEqual(self.client.delete(f"/api/facts/{facts[0]['id']}", headers=cross_site).status_code, 403)
+        self.assertEqual(self.client.delete(f"/api/facts/{facts[0]['id']}").status_code, 200)
+        self.assertEqual(self.client.delete(f"/api/facts/{facts[0]['id']}").status_code, 404)
+        self.assertEqual(self.client.get("/api/facts").json(), [])
+
+    def test_other_web_pages_cannot_ask_or_teach(self) -> None:
+        response = self.client.get(
+            "/api/ask",
+            params={"q": "remember that the vault code is 1234"},
+            headers={"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example"},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.client.get("/api/facts").json(), [])
 
     def test_saved_runs_are_listed_and_reopened(self) -> None:
         self.client.get("/api/ask", params={"q": "How much stock is at North?"})

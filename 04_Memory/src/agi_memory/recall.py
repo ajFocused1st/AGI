@@ -1,4 +1,5 @@
-"""The memory_recall tool: passages from past verified findings, re-checked before use.
+"""The memory_recall tool: facts the user taught, and passages from past verified
+findings re-checked before use.
 
 A remembered document passage is offered only while its file is unchanged (same SHA-256
 as when it was cited). A remembered web result is offered only while it is younger than
@@ -66,6 +67,7 @@ class MemoryRecallConfig:
     max_passages: int = 8
     max_findings: int = 3
     max_web_age_days: int = 30
+    max_facts: int = 5
 
 
 class MemoryRecall(BaseTool[MemoryRecallInput, MemoryRecallOutput]):
@@ -94,7 +96,25 @@ class MemoryRecall(BaseTool[MemoryRecallInput, MemoryRecallOutput]):
         findings = self._store.related(tool_input.query, limit=self._config.max_findings)
         now = datetime.now(UTC)
         oldest_web = now - timedelta(days=self._config.max_web_age_days)
-        passages: list[RecalledPassage] = []
+        # The user's own statements come first, each as its own citable source.
+        passages: list[RecalledPassage] = [
+            RecalledPassage(
+                source_type="taught",
+                source_id=f"taught:fact-{fact.fact_id}",
+                source_path=f"Taught by you (fact {fact.fact_id})",
+                excerpt=fact.text,
+                content_sha256=hashlib.sha256(fact.text.encode("utf-8")).hexdigest(),
+                original_tool="taught",
+                remembered_at=fact.created_at.isoformat(),
+                past_question="",
+                metadata={
+                    "relative_path": f"Taught by you (fact {fact.fact_id})",
+                    "location": f"taught {fact.created_at.date().isoformat()}",
+                    "fact_id": fact.fact_id,
+                },
+            )
+            for fact in self._store.related_facts(tool_input.query, limit=self._config.max_facts)
+        ]
         seen: set[tuple[str, str]] = set()
         changed = old = 0
         for finding in findings:
@@ -113,7 +133,7 @@ class MemoryRecall(BaseTool[MemoryRecallInput, MemoryRecallOutput]):
                         continue
                 else:
                     continue
-                if len(passages) < self._config.max_passages:
+                if len(passages) < self._config.max_passages + self._config.max_facts:
                     passages.append(
                         RecalledPassage(
                             source_type=item.source_type,

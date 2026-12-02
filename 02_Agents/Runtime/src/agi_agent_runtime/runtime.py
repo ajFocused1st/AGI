@@ -2308,7 +2308,7 @@ class AgentRuntime:
                 # "page 355" or "sheet Items, rows 9-19" when the tool knew it; else lines.
                 locator=(
                     str(item.metadata["location"])
-                    if item.source_type in {"document", "web"} and item.metadata.get("location")
+                    if item.source_type in {"document", "web", "taught"} and item.metadata.get("location")
                     else "web result"
                     if item.source_type == "web"
                     else f"lines {item.metadata.get('line_start', 1)}-"

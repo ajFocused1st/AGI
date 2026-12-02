@@ -8,7 +8,14 @@ from .recall import (
     MemoryRecallOutput,
     RecalledPassage,
 )
-from .store import Finding, FindingStore, RememberedPassage, content_terms
+from .store import (
+    Finding,
+    FindingStore,
+    RememberedPassage,
+    TaughtFact,
+    content_terms,
+    taught_fact_text,
+)
 
 __all__ = [
     "Conversation",
@@ -21,5 +28,7 @@ __all__ = [
     "MemoryRecallOutput",
     "RecalledPassage",
     "RememberedPassage",
+    "TaughtFact",
     "content_terms",
+    "taught_fact_text",
 ]

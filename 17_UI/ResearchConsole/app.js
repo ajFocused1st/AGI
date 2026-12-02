@@ -180,7 +180,7 @@ function nodeTip(key) {
     reader: "Reads a stretch of one file, with page and line locations.",
     table: "Computes totals, counts and extremes over spreadsheet rows exactly.",
     calc: "Safe arithmetic, so the model never has to guess a number.",
-    memory: "Remembers the cited passages of answers that passed grading. A similar question recalls them first, after re-checking that the file is unchanged (web results expire after 30 days).",
+    memory: "Holds facts you taught it (“remember that …”) and remembers the cited passages of answers that passed grading. A similar question recalls them first, after re-checking that the file is unchanged (web results expire after 30 days).",
     web: "Searches the web (Brave) when your documents don't hold the answer, or when you ask for the web. Web results are checked like documents.",
   }[key];
 }
@@ -344,6 +344,54 @@ function drawDocuments(documents, unreadable) {
     el("strong", { text: `${unreadable.length} file(s) can't be searched` }),
     el("ul", {}, ...unreadable.map((item) => el("li", { text: `${item.name} (${item.reason.replaceAll("_", " ")})` }))),
   );
+}
+
+async function loadFacts() {
+  try {
+    const response = await fetch("/api/facts");
+    if (!response.ok) throw new Error(String(response.status));
+    drawFacts(await response.json());
+  } catch {
+    /* the status call reports an offline server */
+  }
+}
+
+function drawFacts(facts) {
+  $("#fact-count").textContent = facts.length ? String(facts.length) : "";
+  $("#facts").replaceChildren(
+    ...(facts.length
+      ? facts.map((fact) => el("li", {},
+          el("span", { class: "fact-id", text: `${fact.id}.` }),
+          el("span", { class: "fact-text", text: fact.text, title: `Taught ${new Date(fact.created_at).toLocaleString()}` }),
+          el("button", {
+            class: "forget", type: "button", title: "Forget this fact", "aria-label": `Forget fact ${fact.id}`, text: "×",
+            onclick: () => forgetFact(fact.id),
+          })))
+      : [el("li", { class: "muted small", text: "Type “remember that …” to teach a fact." })]),
+  );
+}
+
+async function forgetFact(id) {
+  try {
+    await fetch(`/api/facts/${encodeURIComponent(id)}`, { method: "DELETE", headers: { "Content-Type": "application/json" } });
+  } finally {
+    loadFacts();
+    loadStatus();
+  }
+}
+
+function showTaught(fact) {
+  $(".body-map").classList.remove("working");
+  pulse("brain", "memory");
+  setNode("memory", "ok");
+  setTimeout(() => setNode("memory"), 900);
+  setVerdict("taught", "Stored as its own source. Questions about it will cite it as “taught by you”.");
+  $("#answer").replaceChildren(el("p", {}, el("b", { text: `Fact ${fact.id}: ` }), fact.text));
+  drawSeal(null);
+  $("#phase-text").textContent = "Remembered";
+  readyOrOffline();
+  loadFacts();
+  loadStatus();
 }
 
 async function loadHistory() {
@@ -525,6 +573,9 @@ function handleEvent(event) {
       settleTimeline((state.liveItems[event.tool] || []).shift(), { sub, ms: event.ms, bad: !event.ok });
       break;
     }
+    case "taught":
+      showTaught(event.fact);
+      break;
     case "result":
       finishRun(event, { animate: true });
       break;
@@ -560,7 +611,7 @@ function ask(question) {
   source.onmessage = (message) => {
     const event = JSON.parse(message.data);
     handleEvent(event);
-    if (event.type === "result" || event.type === "error") {
+    if (event.type === "result" || event.type === "error" || event.type === "taught") {
       finished = true;
       stop();
     }
@@ -611,7 +662,8 @@ function failRun(message) {
 function setVerdict(verdict, note) {
   const word = $("#verdict-word");
   word.className = `verdict-word ${verdict}`;
-  word.textContent = verdict === "thinking" ? "Thinking…" : verdict === "error" ? "Error" : verdict || "Saved run";
+  word.textContent = verdict === "thinking" ? "Thinking…" : verdict === "error" ? "Error"
+    : verdict === "taught" ? "Remembered" : verdict || "Saved run";
   $("#verdict-note").textContent = note;
 }
 
@@ -739,8 +791,10 @@ function drawEvidence(evidence) {
   $("#evidence").replaceChildren(...shown.map((item) => {
     const computed = item.tool === "calculator" || item.tool === "table_calculate";
     const remembered = item.tool === "memory_recall";
+    const taught = item.source_type === "taught";
     const web = (item.tool === "web_search" || remembered) && /^https?:\/\//.test(item.source || "");
-    const badge = (computed ? "computed" : item.cited ? "cited" : "found") + (remembered ? " · remembered" : "");
+    const badge = (computed ? "computed" : item.cited ? "cited" : "found")
+      + (taught ? " · taught by you" : remembered ? " · remembered" : "");
     return el("article", { class: `ev${web ? " web" : ""}`, "data-id": item.id, "data-source": item.source },
       el("div", { class: "ev-top" },
         el("span", { class: `badge${computed ? " computed" : ""}`, text: web ? `${badge} · web` : badge }),
@@ -847,3 +901,4 @@ loadStatus().then((up) => {
   if (up && linked) openRun(linked[1]);
 });
 loadHistory();
+loadFacts();

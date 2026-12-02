@@ -334,7 +334,7 @@ def _memory_evidence_items(result: ToolResult) -> list[EvidenceItem]:
         excerpt = _sanitize_excerpt(str(entry.get("excerpt", "")))
         raw_metadata = entry.get("metadata")
         if (
-            source_type not in {"document", "web"}
+            source_type not in {"document", "web", "taught"}
             or not isinstance(source_hash, str)
             or len(source_hash) != 64
             or not isinstance(source_id, str)
@@ -346,7 +346,8 @@ def _memory_evidence_items(result: ToolResult) -> list[EvidenceItem]:
         metadata = {
             key: value
             for key, value in raw_metadata.items()
-            if key in {"relative_path", "url", "location", "document_title", "page_age", "line_start", "line_end"}
+            if key
+            in {"relative_path", "url", "location", "document_title", "page_age", "line_start", "line_end", "fact_id"}
             and isinstance(value, (str, int))
         }
         metadata["relative_path"] = str(metadata.get("relative_path") or entry.get("source_path") or source_id)[:2000]

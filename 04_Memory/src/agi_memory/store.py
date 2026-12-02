@@ -1,5 +1,5 @@
-"""A local SQLite store of verified findings: questions whose answers passed grading,
-with the exact passages those answers cited.
+"""A local SQLite store of verified findings (questions whose answers passed grading,
+with the exact passages those answers cited) and of facts the user taught directly.
 
 Memory keeps evidence, never conclusions. A remembered passage is only offered again
 after it is re-checked (see :mod:`agi_memory.recall`), and the answer it once supported
@@ -22,6 +22,12 @@ SCHEMA_VERSION = 1
 MAX_PASSAGES_PER_FINDING = 12
 MAX_EXCERPT_CHARS = 4096
 MAX_SCANNED_FINDINGS = 5000
+MAX_FACT_CHARS = 500
+MAX_FACTS = 1000
+# "remember that my main site is North", "remember: the depot opens at 7".
+_TEACHING = re.compile(
+    r"^\s*(?:please\s+)?remember(?:\s+that)?\s*[:,-]?\s+(?P<fact>\S.*)$", re.IGNORECASE | re.DOTALL
+)
 
 _WORD = re.compile(r"[a-z0-9][a-z0-9'_-]*")
 # Words that carry no subject: questions sharing only these are not related.
@@ -74,6 +80,28 @@ class RememberedPassage:
 
 
 @dataclass(frozen=True)
+class TaughtFact:
+    fact_id: int
+    text: str
+    created_at: datetime
+
+
+def taught_fact_text(message: str) -> str | None:
+    """The fact in "remember that ...", or None when the message is not teaching.
+
+    A question ("remember what the North tank holds?") is not teaching.
+    """
+
+    match = _TEACHING.match(message.strip())
+    if match is None:
+        return None
+    fact = " ".join(match.group("fact").split()).strip()
+    if not fact or fact.endswith("?"):
+        return None
+    return fact[:MAX_FACT_CHARS]
+
+
+@dataclass(frozen=True)
 class Finding:
     finding_id: int
     question: str
@@ -114,6 +142,11 @@ class FindingStore:
                     metadata TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS passages_by_finding ON passages(finding_id);
+                CREATE TABLE IF NOT EXISTS taught_facts (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    text TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
                 """
             )
             connection.execute(
@@ -265,6 +298,49 @@ class FindingStore:
             {"id": row[0], "question": row[1], "run_id": row[2], "created_at": row[3], "passages": row[4]}
             for row in rows
         ]
+
+    def teach(self, text: str, *, now: datetime | None = None) -> TaughtFact:
+        """Store a fact the user stated; the same text twice is stored once."""
+
+        text = " ".join(text.split())[:MAX_FACT_CHARS]
+        if not text:
+            raise ValueError("a fact needs some text")
+        stamp = now or datetime.now(UTC)
+        with self._lock, self._connect() as connection:
+            existing = connection.execute(
+                "SELECT id, text, created_at FROM taught_facts WHERE text = ?", (text,)
+            ).fetchone()
+            if existing:
+                return TaughtFact(int(existing[0]), existing[1], datetime.fromisoformat(existing[2]))
+            if connection.execute("SELECT COUNT(*) FROM taught_facts").fetchone()[0] >= MAX_FACTS:
+                raise ValueError(f"memory already holds {MAX_FACTS} taught facts; forget some first")
+            cursor = connection.execute(
+                "INSERT INTO taught_facts (text, created_at) VALUES (?, ?)", (text, stamp.isoformat())
+            )
+            return TaughtFact(int(cursor.lastrowid), text, stamp)
+
+    def facts(self) -> list[TaughtFact]:
+        with self._lock, self._connect() as connection:
+            rows = connection.execute("SELECT id, text, created_at FROM taught_facts ORDER BY id").fetchall()
+        return [TaughtFact(int(row[0]), row[1], datetime.fromisoformat(row[2])) for row in rows]
+
+    def forget_fact(self, fact_id: int) -> bool:
+        with self._lock, self._connect() as connection:
+            return connection.execute("DELETE FROM taught_facts WHERE id = ?", (fact_id,)).rowcount > 0
+
+    def related_facts(self, question: str, *, limit: int = 5) -> list[TaughtFact]:
+        """Taught facts about this question's subject: most of the fact's subject words, or
+        at least two of them, appear in the question."""
+
+        wanted = content_terms(question)
+        scored: list[tuple[float, int, TaughtFact]] = []
+        for fact in self.facts():
+            terms = content_terms(fact.text)
+            shared = len(wanted & terms)
+            if terms and (shared >= 2 or shared / len(terms) >= 0.5) and shared:
+                scored.append((shared / len(terms), shared, fact))
+        scored.sort(key=lambda item: (-item[0], -item[1], -item[2].fact_id))
+        return [fact for _, _, fact in scored[:limit]]
 
     def forget(self, finding_id: int) -> bool:
         with self._lock, self._connect() as connection:
