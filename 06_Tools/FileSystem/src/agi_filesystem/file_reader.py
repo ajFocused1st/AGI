@@ -13,9 +13,9 @@ from typing import Any
 from agi_contracts import RiskLevel
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from .base import BaseTool, ToolInputError
+from agi_tool_core.base import BaseTool, ToolInputError
 from .document_text import EXTRACTED_EXTENSIONS, MAX_DOCUMENT_BYTES, DocumentTextExtractor, locate
-from .file_search import (
+from .access import (
     _decode_text,
     DEFAULT_ALLOWED_EXTENSIONS,
     DEFAULT_SENSITIVE_NAMES,

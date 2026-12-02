@@ -21,10 +21,10 @@ from typing import Literal
 from agi_contracts import RiskLevel
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .base import BaseTool, ToolInputError
-from .document_text import locate
-from .file_reader import ReadOnlyFileReader, ReadOnlyFileReaderInput, safe_relative_path
-from .table_rows import Table, TableRow, tables_in
+from agi_tool_core.base import BaseTool, ToolInputError
+from agi_filesystem.document_text import locate
+from agi_filesystem.file_reader import ReadOnlyFileReader, ReadOnlyFileReaderInput, safe_relative_path
+from agi_filesystem.table_rows import Table, TableRow, tables_in
 
 MAX_FILTER_COLUMNS = 4
 MAX_FILTER_VALUES = 12

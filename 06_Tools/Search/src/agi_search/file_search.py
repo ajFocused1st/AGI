@@ -24,55 +24,28 @@ from pydantic import (
     model_validator,
 )
 
-from .base import BaseTool, ToolInputError
-from .document_text import EXTRACTED_EXTENSIONS, MAX_DOCUMENT_BYTES, DocumentTextExtractor, locate
-from .semantic import EmbeddingUnavailableError, OllamaPassageEmbedder
-from .table_rows import row_matches
-
-# .csv and .tsv are extracted as labelled table rows (see document_text).
-TEXT_EXTENSIONS = frozenset({".json", ".md", ".rst", ".txt", ".yaml", ".yml"})
-# Text files plus documents whose text is extracted (PDF when pypdf is installed, Word).
-DEFAULT_ALLOWED_EXTENSIONS = TEXT_EXTENSIONS | EXTRACTED_EXTENSIONS
-DEFAULT_SENSITIVE_NAMES = frozenset(
-    {
-        ".env",
-        ".git",
-        ".hg",
-        ".ssh",
-        ".svn",
-        "credentials.json",
-        "secrets",
-        "tokens.json",
-    }
+from agi_filesystem.access import (  # noqa: F401 - re-exported for older imports
+    DEFAULT_ALLOWED_EXTENSIONS,
+    DEFAULT_SENSITIVE_NAMES,
+    DEFAULT_SENSITIVE_SUFFIXES,
+    TEXT_EXTENSIONS,
+    WINDOWS_HIDDEN_ATTRIBUTE,
+    WINDOWS_REPARSE_ATTRIBUTE,
+    SearchRoot,
+    _decode_text,
 )
-DEFAULT_SENSITIVE_SUFFIXES = frozenset({".cer", ".crt", ".der", ".key", ".p12", ".pem", ".pfx"})
-WINDOWS_HIDDEN_ATTRIBUTE = getattr(stat, "FILE_ATTRIBUTE_HIDDEN", 0x2)
+from agi_filesystem.document_text import EXTRACTED_EXTENSIONS, MAX_DOCUMENT_BYTES, DocumentTextExtractor, locate
+from agi_filesystem.table_rows import row_matches
+from agi_tool_core.base import BaseTool, ToolInputError
+
+from .semantic import EmbeddingUnavailableError, OllamaPassageEmbedder
+
 QUERY_STOPWORDS = frozenset(
     "a an and date fact facts find for in is of on the what when who "
     # Function words: they occur everywhere, so matching them says nothing about relevance.
     "am as at be been being but by can could do had has have he her his if it may me my no "
     "nor not or our she should so to too us very we would you your".split()
 )
-WINDOWS_REPARSE_ATTRIBUTE = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
-
-
-class SearchRoot(BaseModel):
-    """A trusted root supplied by application configuration, never tool input."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
-
-    label: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
-    path: Path
-
-    @field_validator("path")
-    @classmethod
-    def path_must_be_absolute(cls, value: Path) -> Path:
-        path_text = os.fspath(value)
-        if path_text.startswith(("\\\\", "//")):
-            raise ValueError("UNC and device search roots are not allowed")
-        if not value.is_absolute():
-            raise ValueError("search root path must be absolute")
-        return value
 
 
 class ReadOnlyFileSearchConfig(BaseModel):
@@ -662,18 +635,6 @@ _BREAK_PARAGRAPH = 0  # after a blank line
 _BREAK_LINE_SENTENCE = 1  # a new line after a finished sentence
 _BREAK_SENTENCE = 2  # between two sentences on one line
 _BREAK_LINE = 3  # a new line in the middle of a sentence
-
-
-def _decode_text(raw: bytes) -> str | None:
-    """UTF-8 first; then Windows-1252, the usual encoding of text saved by older Windows
-    programs. Both are strict, so a file neither decodes is reported, never garbled."""
-
-    for encoding in ("utf-8-sig", "cp1252"):
-        try:
-            return raw.decode(encoding, errors="strict")
-        except UnicodeDecodeError:
-            continue
-    return None
 
 
 def _tokens(text: str) -> list[str]:

@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agi-filesystem"
+version = "0.1.0"
+description = "Safe file access, reading files and documents as text"
+requires-python = ">=3.11"
+dependencies = [
+    "agi-tool-core>=0.1.0",
+    "pydantic>=2.7,<3",
+]
+
+[project.optional-dependencies]
+# Without these, PDFs and Excel workbooks are reported as an unsupported type.
+# Word and HTML files need nothing extra.
+pdf = ["pypdf>=5,<7"]
+xlsx = ["openpyxl>=3.1,<4"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

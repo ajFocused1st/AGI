@@ -1,27 +1,53 @@
-"""Governed, low-risk tool implementations."""
+"""The tools of the body, one capability per folder of ``06_Tools``.
 
-from .base import BaseTool, ToolInputError
-from .calculator import Calculator, CalculatorInput, CalculatorOutput
-from .document_text import PDF_SUPPORTED, DocumentTextExtractor
-from .file_search import (
-    FileSearchMatch,
-    FileSearchOutput,
-    ReadOnlyFileSearch,
-    ReadOnlyFileSearchConfig,
-    ReadOnlyFileSearchInput,
-    SearchRoot,
-    SkippedFile,
+This package is the single front door: everything outside ``06_Tools`` imports tools from
+``agi_tools``, and each capability lives in its own package beside it:
+
+- ``Registry/``   ``agi_tool_core``  - the tool contract and the permission-checking registry
+- ``FileSystem/`` ``agi_filesystem`` - approved folders, reading files, documents as text
+- ``Search/``     ``agi_search``     - document search by wording and by meaning
+- ``Browser/``    ``agi_web``        - web search
+- ``Compute/``    ``agi_compute``    - calculator and table maths
+
+The older module paths (``agi_tools.document_text``, ``agi_tools.file_search`` and so on)
+are the very same module objects, so existing imports keep working unchanged.
+"""
+
+import sys
+
+from agi_compute import (
+    Calculator,
+    CalculatorInput,
+    CalculatorOutput,
+    TableCalculate,
+    TableCalculateInput,
+    TableCalculateOutput,
 )
-from .file_reader import (
+from agi_compute import calculator, table_calculate
+from agi_filesystem import (
+    PDF_SUPPORTED,
+    DocumentTextExtractor,
     ReadOnlyFileReader,
     ReadOnlyFileReaderConfig,
     ReadOnlyFileReaderInput,
     ReadOnlyFileReaderOutput,
+    SearchRoot,
 )
-from .registry import DecisionRecorder, ToolRegistry
-from .semantic import EmbeddingUnavailableError, OllamaPassageEmbedder
-from .table_calculate import TableCalculate, TableCalculateInput, TableCalculateOutput
-from .web_search import (
+from agi_filesystem import access, document_text, file_reader, table_rows
+from agi_search import (
+    EmbeddingUnavailableError,
+    FileSearchMatch,
+    FileSearchOutput,
+    OllamaPassageEmbedder,
+    ReadOnlyFileSearch,
+    ReadOnlyFileSearchConfig,
+    ReadOnlyFileSearchInput,
+    SkippedFile,
+)
+from agi_search import file_search, semantic
+from agi_tool_core import BaseTool, DecisionRecorder, ToolInputError, ToolRegistry
+from agi_tool_core import base, registry
+from agi_web import (
     DailySearchCounter,
     WebResult,
     WebSearch,
@@ -29,26 +55,37 @@ from .web_search import (
     WebSearchInput,
     WebSearchOutput,
 )
+from agi_web import web_search
+
+# The old paths name the same modules, so "from agi_tools.document_text import ..." and
+# patching a module's attributes in tests behave exactly as before the move.
+for _module in (
+    access, base, calculator, document_text, file_reader, file_search,
+    registry, semantic, table_calculate, table_rows, web_search,
+):
+    sys.modules[f"{__name__}.{_module.__name__.rsplit('.', 1)[-1]}"] = _module
+del _module
 
 __all__ = [
-    "DocumentTextExtractor",
-    "PDF_SUPPORTED",
     "BaseTool",
     "Calculator",
     "CalculatorInput",
     "CalculatorOutput",
+    "DailySearchCounter",
     "DecisionRecorder",
+    "DocumentTextExtractor",
     "EmbeddingUnavailableError",
     "FileSearchMatch",
     "FileSearchOutput",
     "OllamaPassageEmbedder",
-    "ReadOnlyFileSearch",
-    "ReadOnlyFileSearchConfig",
-    "ReadOnlyFileSearchInput",
+    "PDF_SUPPORTED",
     "ReadOnlyFileReader",
     "ReadOnlyFileReaderConfig",
     "ReadOnlyFileReaderInput",
     "ReadOnlyFileReaderOutput",
+    "ReadOnlyFileSearch",
+    "ReadOnlyFileSearchConfig",
+    "ReadOnlyFileSearchInput",
     "SearchRoot",
     "SkippedFile",
     "TableCalculate",
@@ -56,7 +93,6 @@ __all__ = [
     "TableCalculateOutput",
     "ToolInputError",
     "ToolRegistry",
-    "DailySearchCounter",
     "WebResult",
     "WebSearch",
     "WebSearchConfig",

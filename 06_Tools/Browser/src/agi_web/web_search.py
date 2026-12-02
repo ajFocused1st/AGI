@@ -19,7 +19,7 @@ from pathlib import Path
 from agi_contracts import RiskLevel
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .base import BaseTool, ToolInputError
+from agi_tool_core.base import BaseTool, ToolInputError
 
 
 BRAVE_WEB_SEARCH_URL = "https://api.search.brave.com/res/v1/web/search"

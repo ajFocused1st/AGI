@@ -8,7 +8,7 @@ import math
 from agi_contracts import RiskLevel
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .base import BaseTool, ToolInputError
+from agi_tool_core.base import BaseTool, ToolInputError
 
 
 MAX_EXPRESSION_LENGTH = 256

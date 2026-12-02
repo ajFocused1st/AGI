@@ -16,6 +16,11 @@ if (-not (Test-Path -LiteralPath $Python -PathType Leaf)) {
 $SourceRoots = @(
     (Join-Path $WorkspaceRoot '01_Core\Contracts\src'),
     (Join-Path $WorkspaceRoot '01_Core\Evaluation\src'),
+    (Join-Path $WorkspaceRoot '06_Tools\Registry\src'),
+    (Join-Path $WorkspaceRoot '06_Tools\FileSystem\src'),
+    (Join-Path $WorkspaceRoot '06_Tools\Search\src'),
+    (Join-Path $WorkspaceRoot '06_Tools\Browser\src'),
+    (Join-Path $WorkspaceRoot '06_Tools\Compute\src'),
     (Join-Path $WorkspaceRoot '06_Tools\src'),
     (Join-Path $WorkspaceRoot '03_Cognition\src'),
     (Join-Path $WorkspaceRoot '04_Memory\src'),

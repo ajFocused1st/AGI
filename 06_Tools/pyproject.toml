@@ -7,16 +7,14 @@ name = "agi-tools"
 version = "0.1.0"
 description = "Governed, low-risk tools for the AGI workspace"
 requires-python = ">=3.11"
+# The front door: each capability is its own package in this folder (see src/agi_tools).
 dependencies = [
-    "agi-contracts>=0.1.0",
-    "pydantic>=2.7,<3",
+    "agi-web>=0.1.0",
+    "agi-compute>=0.1.0",
+    "agi-filesystem>=0.1.0",
+    "agi-search>=0.1.0",
+    "agi-tool-core>=0.1.0",
 ]
-
-[project.optional-dependencies]
-# Without these, PDFs and Excel workbooks are reported as an unsupported type.
-# Word and HTML files need nothing extra.
-pdf = ["pypdf>=5,<7"]
-xlsx = ["openpyxl>=3.1,<4"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
