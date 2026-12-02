@@ -364,6 +364,13 @@ class RuleBasedEvaluator:
             if _computed_by_host(item)
         )
         cited_tokens = _concrete_tokens(cited_text) | _concrete_tokens(computed_text)
+        # Dates in the cited text were rewritten as 2025-12-31; their year, month and day
+        # still support an answer that states them on their own ("in 2025").
+        cited_tokens |= {
+            part.lstrip("0") or "0"
+            for date in _ISO_DATE.findall(f"{cited_text} {computed_text}")
+            for part in date.split("-")
+        }
         supported = sorted(answer_tokens & cited_tokens)
         minimum_overlap = min(len(answer_tokens), max(2, (len(answer_tokens) + 1) // 2))
         # A cited line's document title (e.g. "Cedar Initiative") is part of its provenance.
@@ -659,6 +666,28 @@ _STOPWORDS = frozenset(
         "those",
         "which",
         "while",
+        # Auxiliary verbs, pronouns and connectives: grammar, never a fact to check
+        # ("does not sell", "therefore it made no revenue").
+        "about",
+        "did",
+        "do",
+        "does",
+        "doing",
+        "done",
+        "he",
+        "hence",
+        "her",
+        "his",
+        "however",
+        "into",
+        "made",
+        "make",
+        "makes",
+        "she",
+        "them",
+        "therefore",
+        "they",
+        "thus",
     }
 )
 

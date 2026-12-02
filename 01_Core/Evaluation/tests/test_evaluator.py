@@ -425,6 +425,37 @@ class RuleBasedEvaluatorTests(unittest.TestCase):
         self.assertFalse(wrong.passed)
         self.assertIn("25", wrong.details)
 
+    def test_a_denied_premise_is_supported_despite_grammar_words_and_dated_years(self) -> None:
+        evidence = EvidenceReference(
+            source_id="documents:report.txt",
+            source_path="report.txt",
+            locator="lines 1-4",
+            excerpt=(
+                "ORCHARD LIBRARY ANNUAL REPORT Reporting period: January 1 through "
+                "December 31, 2025. The Library is not a commercial book seller."
+            ),
+            metadata={"retrieval_tool": "read_only_file_search"},
+        )
+        citation = Citation(evidence_id=evidence.evidence_id)
+        goal = "How much revenue did the Orchard Library make from selling books in 2025?"
+        right = (
+            "The Orchard Library is not a commercial book seller and does not sell books. "
+            "[report.txt (lines 1-4)]\n\nTherefore, the Library made no revenue from selling "
+            "books in 2025. [report.txt (lines 1-4)]"
+        )
+        invented = right.replace("made no revenue", "made 4,200 dollars of revenue")
+
+        supported, details = RuleBasedEvaluator._document_claim_support(
+            goal=goal, answer=right, evidence=[evidence], citations=[citation]
+        )
+        refused, refused_details = RuleBasedEvaluator._document_claim_support(
+            goal=goal, answer=invented, evidence=[evidence], citations=[citation]
+        )
+
+        self.assertTrue(supported, details)
+        self.assertFalse(refused)
+        self.assertIn("4200", refused_details)
+
 
 if __name__ == "__main__":
     unittest.main()
