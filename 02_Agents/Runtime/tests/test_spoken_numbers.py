@@ -33,6 +33,21 @@ class SpokenNumberTests(unittest.TestCase):
         for goal in ("How many Brakes items are stored at Eastgate Annex?", "Which one of the two tanks is older?"):
             self.assertEqual(infer_task_requirements(goal, TOOLS).required_capabilities, ["read_only_file_search"], goal)
 
+    def test_a_story_with_its_own_numbers_needs_only_the_calculator(self) -> None:
+        for goal in (
+            "I had 4 ducks and two of the ducks were eaten by an alligator. One duck drowned. How many ducks were left?",
+            "Sam bought 3 apples and ate one. How many apples does Sam have?",
+        ):
+            self.assertEqual(infer_task_requirements(goal, TOOLS).required_capabilities, ["calculator"], goal)
+
+    def test_questions_about_records_or_years_still_search(self) -> None:
+        for goal in (
+            "We had 54 units in stock and sold 20. How many are left?",
+            "How many staff did the Harbor Line have in 2024 and 2025?",
+            "Dana had 2 meetings in 2024. How many did she have?",
+        ):
+            self.assertIn("read_only_file_search", infer_task_requirements(goal, TOOLS).required_capabilities, goal)
+
 
 if __name__ == "__main__":
     unittest.main()

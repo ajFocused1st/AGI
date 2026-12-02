@@ -5829,7 +5829,7 @@
     },
     {
      "critical": true,
-     "details": "No calculator evidence was cited.",
+     "details": "The answer cites no calculation; its numbers match the calculation this run made.",
      "evidence_ids": [],
      "name": "calculator_evidence_consistency",
      "passed": true,
@@ -6143,7 +6143,7 @@
      },
      {
       "critical": true,
-      "details": "No calculator evidence was cited.",
+      "details": "The answer cites no calculation; its numbers match the calculation this run made.",
       "evidence_ids": [],
       "name": "calculator_evidence_consistency",
       "passed": true,

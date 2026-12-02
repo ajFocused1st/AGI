@@ -298,7 +298,10 @@ class RuleBasedEvaluator:
             if _computed_by_host(item)
             and (item.source_id == "tool:calculator" or item.metadata.get("value") is not None)
         ]
-        if not calculator_items:
+        # An answer that cites nothing in a run that computed something is still held to
+        # the calculation: leaving the citation out must not skip the check.
+        uncited_calculation = not citations and any(_computed_by_host(item) for item in evidence)
+        if not calculator_items and not uncited_calculation:
             return True, "No calculator evidence was cited."
 
         answer_numbers = _numbers_in_text(answer)
@@ -359,6 +362,8 @@ class RuleBasedEvaluator:
                 + ", ".join(_plain_number(number) for number in unexplained)
                 + ", which neither the question, a calculation nor a source gives.",
             )
+        if not calculator_items:
+            return True, "The answer cites no calculation; its numbers match the calculation this run made."
         return True, "Cited calculator evidence matches numeric answer text."
 
     @staticmethod

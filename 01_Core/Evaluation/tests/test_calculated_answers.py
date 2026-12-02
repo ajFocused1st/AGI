@@ -116,6 +116,29 @@ class CalculatedAnswerTests(unittest.TestCase):
         )
         self.assertTrue(check.passed, check.details)
 
+    def test_leaving_the_citation_out_does_not_skip_the_check(self) -> None:
+        now = datetime.now(UTC)
+        calculation = computed("4 - 2 - 1", 1)
+
+        def grade(answer: str):
+            result = RuleBasedEvaluator().evaluate(
+                run_id=uuid4(),
+                request=AgentRequest(goal=DUCKS),
+                plan=TaskPlan(goal=DUCKS, steps=[TaskStep(description="Calculate", status=StepStatus.COMPLETED)]),
+                answer=answer,
+                evidence=[calculation],
+                citations=[],
+                tool_requests=[],
+                tool_results=[],
+                permission_decisions=[],
+                unsupported_claims=[],
+            )
+            return next(c for c in result.rule_based_checks if c.name == "calculator_evidence_consistency")
+
+        self.assertFalse(grade("0 ducks were left.").passed)
+        self.assertTrue(grade("1 duck was left.").passed)
+        self.assertTrue(grade("The question cannot be answered from what was found.").passed)
+
 
 if __name__ == "__main__":
     unittest.main()

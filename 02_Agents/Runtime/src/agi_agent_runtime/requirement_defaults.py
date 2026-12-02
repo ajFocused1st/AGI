@@ -48,6 +48,40 @@ _DOCUMENT_ARITHMETIC = re.compile(
     r"|\bhow (many|much)\b[^.?!]*\bacross (all|both|every)\b",
     re.IGNORECASE,
 )
+# A word problem that carries its own numbers: "I had 4 ducks ... how many were left?"
+# It tells a small story (someone had, bought, lost ...), asks how many or how much, and
+# names no records, so the calculator answers it and no document search is needed.
+_STORY_ACTION = re.compile(
+    r"\b((?i:i|we|you|he|she|they)|[A-Z][a-z]+)\s+(?:also\s+|then\s+)?"
+    r"(had|has|have|bought|buys|got|gets|"
+    r"ate|eats|gave|gives|sold|sells|lost|loses|found|picked|baked|made|owned|owns|started with|"
+    r"spent|spends|saved|saves|earned|earns|paid|pays|collected|caught|planted|read|ran|walked)\b",
+)
+_ASKS_QUANTITY = re.compile(r"\bhow (many|much)\b", re.IGNORECASE)
+_NAMES_RECORDS = re.compile(
+    r"\b(documents?|files?|sheets?|spreadsheets?|inventory|records?|reports?|according|"
+    r"our|stock|sites?|warehouses?|depots?|vendors?|suppliers?|orders?|invoices?|ledger|"
+    r"policy|memo|emails?)\b",
+    re.IGNORECASE,
+)
+# Counts in a story; years ("in 2024 and 2025") are not quantities to combine.
+_COUNT = re.compile(r"(?<![\d.])(?!(?:19|20)\d\d(?!\d))\d+(?:\.\d+)?")
+
+
+def _is_word_problem(spoken_goal: str) -> bool:
+    """The story comes first and states the numbers; the question follows it."""
+
+    question = _ASKS_QUANTITY.search(spoken_goal)
+    story = _STORY_ACTION.search(spoken_goal)
+    return (
+        question is not None
+        and story is not None
+        and story.start() < question.start()
+        and len(_COUNT.findall(spoken_goal[: question.start()])) >= 2
+        and not _NAMES_RECORDS.search(spoken_goal)
+    )
+
+
 _EXPRESSION = re.compile(r"\d\s*[-+*/x×÷]\s*\d")
 _RESEARCH = re.compile(
     r"\?|\b(what|when|who|whom|which|where|why|how|find|search|look up|summari[sz]e|"
@@ -77,6 +111,9 @@ def infer_task_requirements(goal: str, allowed_tools: Collection[str]) -> TaskRe
     arithmetic_text = _IDENTIFIER.sub(" ", _NOT_ARITHMETIC.sub(" ", spoken_arithmetic(goal)))
     if _PLAN_ONLY.search(goal):
         pass  # A plan request needs no tools or evidence.
+    elif _is_word_problem(spoken_arithmetic(goal)) and CALCULATOR_TOOL in allowed:
+        required.append(CALCULATOR_TOOL)
+        grounded = bool(_CITATION_REQUEST.search(goal))
     elif (
         _DOCUMENT_ARITHMETIC.search(arithmetic_text)
         and not _EXPRESSION.search(arithmetic_text)
