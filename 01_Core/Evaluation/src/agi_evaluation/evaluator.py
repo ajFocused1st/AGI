@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from decimal import Decimal, InvalidOperation
+from dataclasses import dataclass
 from typing import Self
 from uuid import UUID
 
@@ -512,15 +513,23 @@ class RuleBasedEvaluator:
         novel = answer_tokens - _concrete_tokens(goal)
         novel_supported = novel & cited_tokens
         novel_unsupported = bool(novel) and len(novel_supported) < (len(novel) + 1) // 2
+        misattributed = misattributed_works(_strip_rendered_citations(answer_body), evidence)
+        misplaced = misplaced_citations(goal, answer_body, evidence, citations)
         if (
             len(supported) < minimum_overlap
             or missing_entities
             or unsupported_dates
             or novel_unsupported
+            or misattributed
+            or misplaced
         ):
             details = [
                 f"supported concrete terms: {len(supported)}/{len(answer_tokens)}",
             ]
+            if misattributed:
+                details.append("credited to someone its source does not name: " + "; ".join(misattributed))
+            if misplaced:
+                details.append("a citation does not mention its sentence's facts: " + "; ".join(misplaced[:3]))
             if novel_unsupported:
                 details.append(
                     f"terms beyond the question supported: {len(novel_supported)}/{len(novel)}"
@@ -899,6 +908,239 @@ _CALENDAR_WORDS = frozenset(
     "january february march april may june july august september october november december "
     "monday tuesday wednesday thursday friday saturday sunday".split()
 )
+
+
+_WORK_NOUNS = r"(?:book|books|work|works|article|paper|essay|study|monograph|novel|treatise|text)"
+_PERSON = r"([A-Z][\w.-]*(?:\s+(?:[A-Z][\w.-]*|de|van|von|da|di|del|le|la))*)"
+# "Wartenberg's book on power is titled ..."; "the book by Thomas Wartenberg, ..."
+_POSSESSIVE_WORK = re.compile(_PERSON + r"['’]s\s+(?:[a-z-]+\s+){0,3}" + _WORK_NOUNS + r"\b")
+_WORK_BY = re.compile(r"\b" + _WORK_NOUNS + r"\b[^.;]{0,80}?\b(?:by|from)\s+" + _PERSON)
+# "'The Forms of Power' by Thomas Wartenberg", "*Title* (1990), written by ..."
+_TITLE_BY = re.compile(
+    r"(?<!\w)[\"'‘“*_]([^\"'‘’“”*_]{6,160}?)[\"'’”*_](?!\w)\s*(?:\(\s*\d{4}\s*\))?,?\s*"
+    r"(?:(?:was|is)\s+)?(?:(?:written|authored|published|edited)\s+)?by\s+" + _PERSON
+)
+# A quote opens and closes at a word boundary, so the apostrophe in "Wartenberg's" is not one.
+_QUOTED_TITLE = re.compile(r"(?<!\w)[\"'‘“*_]((?:[^\"'‘’“”*_]|(?<=\w)['’](?=\w)){6,160}?)[\"'’”*_](?!\w)")
+_NOT_A_PERSON = frozenset({"the", "this", "that", "his", "her", "their", "its", "a", "an"})
+
+
+def _work_text(item: EvidenceReference) -> str:
+    """What a source says, plus its title and address (a Scholar link carries the title)."""
+
+    url = str(item.metadata.get("url") or item.source_path or item.source_id or "")
+    return " ".join(
+        (
+            item.excerpt or "",
+            str(item.metadata.get("title", "")),
+            str(item.metadata.get("document_title", "")),
+            re.sub(r"[+_]|%20", " ", url),
+        )
+    ).casefold()
+
+
+def misattributed_works(answer: str, evidence: Sequence[EvidenceReference]) -> list[str]:
+    """Titles the answer credits to a person whom no source holding that title names.
+
+    "Wartenberg's book is 'A Field Theoretical Conception of Power'" fails when every
+    retrieved source that contains that title names someone else (D. Cartwright): each name
+    and the title appear somewhere in the evidence, but never together. A title no source
+    contains is left to the other support checks.
+    """
+
+    problems: list[str] = []
+    for sentence in re.split(r"(?<=[.!?])\s+", " ".join(answer.split())):
+        pairs: list[tuple[str, str]] = []
+        for match in _TITLE_BY.finditer(sentence):
+            pairs.append((match.group(1), match.group(2)))
+        people = [m.group(1) for m in _POSSESSIVE_WORK.finditer(sentence)]
+        people += [m.group(1) for m in _WORK_BY.finditer(sentence)]
+        for person in people:
+            for title in _QUOTED_TITLE.findall(sentence):
+                pairs.append((title, person))
+        for title, person in pairs:
+            names = [word for word in re.findall(r"[A-Za-z][\w-]{2,}", person) if word.casefold() not in _NOT_A_PERSON]
+            if not names:
+                continue
+            surname = names[-1].casefold()
+            wanted = " ".join(title.split()).casefold()
+            holding = [item for item in evidence if wanted in " ".join(_work_text(item).split())]
+            if holding and not any(surname in _work_text(item) for item in holding):
+                problems.append(f"'{title.strip()}' credited to {person}")
+    return list(dict.fromkeys(problems))
+
+
+_CITATION_GROUP = re.compile(r"(?:\s*\[[^\]\n]+\])+")
+
+
+def _source_words(item: EvidenceReference) -> set[str]:
+    text = _work_text(item)
+    return set(re.findall(r"[a-z0-9]+", text)) | _numbers_for_support(text)
+
+
+def _key_facts(text: str) -> set[str]:
+    """A sentence's names and numbers: what a source cited for it must mention."""
+
+    plain = _strip_rendered_citations(text)
+    return _answer_entity_terms(plain) | _numbers_for_support(plain)
+
+
+@dataclass(frozen=True)
+class CitedSentence:
+    """A run of answer text and the citation labels written after it."""
+
+    start: int  # where the labels begin in the answer
+    end: int
+    text: str
+    fitting: tuple[str, ...]  # labels whose source mentions the sentence's facts
+    misfit: tuple[str, ...]  # labels whose source mentions none of them
+    unknown: tuple[str, ...] = ()  # labels that name no known source: not judged
+
+    @property
+    def unsupported(self) -> bool:
+        """Every cited source was checked and none mentions the sentence's facts."""
+
+        return bool(self.misfit) and not self.fitting and not self.unknown
+
+
+def _labels_by_text(
+    evidence: Sequence[EvidenceReference], citations: Sequence[Citation]
+) -> dict[str, list[EvidenceReference]]:
+    evidence_by_id = {item.evidence_id: item for item in evidence}
+    by_label: dict[str, list[EvidenceReference]] = {}
+    for citation in citations:
+        item = evidence_by_id.get(citation.evidence_id)
+        if item is not None and citation.label:
+            by_label.setdefault(" ".join(citation.label.split()), []).append(item)
+    return by_label
+
+
+def cited_sentences(
+    goal: str,
+    answer: str,
+    evidence: Sequence[EvidenceReference],
+    citations: Sequence[Citation],
+) -> list[CitedSentence]:
+    """Each cited stretch of the answer, with which of its citations mention its facts.
+
+    A sentence's facts are its names and numbers that some source holds (a computed total
+    is in none) and that the question did not already state. A source fits when it
+    mentions one of them, or two of the sentence's other words ("full-height loading
+    dock") when it supports the part of the sentence without names. Sentences without
+    such facts are not judged.
+    """
+
+    by_label = _labels_by_text(evidence, citations)
+    sourced: set[str] = set()
+    for item in evidence:
+        if not _computed_by_host(item):  # a computed total is checked against the calculator
+            sourced |= _source_words(item)
+    asked = set(re.findall(r"[a-z0-9]+", goal.casefold())) | _numbers_for_support(goal)
+    asked_tokens = _concrete_tokens(goal) | _FRAMING_TOKENS
+    found: list[CitedSentence] = []
+    position = 0
+    for group in _CITATION_GROUP.finditer(answer):
+        text, position = answer[position : group.start()], group.end()
+        # Citations vouch for their own paragraph; an uncited paragraph before is not theirs.
+        text = re.split(r"\n\s*\n", text)[-1]
+        facts = (_key_facts(text) - asked) & sourced
+        if not facts:
+            continue
+        content = _concrete_tokens(_strip_rendered_citations(text)) - asked_tokens
+
+        def fits(item: EvidenceReference) -> bool:
+            return bool(facts & _source_words(item)) or len(content & _concrete_tokens(_work_text(item))) >= 2
+
+        fitting: list[str] = []
+        misfit: list[str] = []
+        unknown: list[str] = []
+        for label in re.findall(r"\[([^\]\n]+)\]", group.group(0)):
+            items = by_label.get(" ".join(label.split()), [])
+            if not items:
+                unknown.append(label)
+            else:
+                (fitting if any(fits(item) for item in items) else misfit).append(label)
+        found.append(
+            CitedSentence(group.start(), group.end(), text, tuple(fitting), tuple(misfit), tuple(unknown))
+        )
+    return found
+
+
+def misplaced_citations(
+    goal: str,
+    answer: str,
+    evidence: Sequence[EvidenceReference],
+    citations: Sequence[Citation],
+) -> list[str]:
+    """Sentences none of whose cited sources mention the sentence's names or numbers.
+
+    "The visualization is inspired by Thomas E. Wartenberg [an essay on Foucault]" passes a
+    check that pools all cited text, but its citation does not support it. A sentence that
+    also cites a fitting source is not reported: :func:`drop_misplaced_citations` removes
+    the stray label before grading.
+    """
+
+    return [
+        f"{', '.join(label.strip() for label in sentence.misfit)} cited for "
+        f"'{' '.join(_strip_rendered_citations(sentence.text).split())[-80:]}'"
+        for sentence in cited_sentences(goal, answer, evidence, citations)
+        if sentence.unsupported
+    ]
+
+
+def finding_problems(
+    question: str, answer: str, passages: Sequence[EvidenceReference]
+) -> tuple[list[str], set[str]]:
+    """Re-grade a remembered finding with today's checks: (problems, labels that fit nothing).
+
+    A finding is its answer (citation labels written in) and the passages it cited, each
+    labelled "<source_path> (<locator>)" as when it was answered. Problems mean the answer
+    would now fail (a misattributed title, a sentence no cited source supports); the
+    labels are passages cited only where they fit nothing, which should not be recalled.
+    """
+
+    citations = [
+        Citation(evidence_id=item.evidence_id, label=f"{item.source_path} ({item.locator or 'source'})")
+        for item in passages
+    ]
+    sentences = cited_sentences(question, answer, passages, citations)
+    problems = misattributed_works(_strip_rendered_citations(answer), passages) + [
+        f"{', '.join(sentence.misfit)} cited for '{' '.join(sentence.text.split())[-80:]}'"
+        for sentence in sentences
+        if sentence.unsupported
+    ]
+    fitting = {" ".join(label.split()) for sentence in sentences for label in sentence.fitting}
+    misfit = {
+        " ".join(label.split())
+        for sentence in sentences
+        for label in sentence.misfit
+        if " ".join(label.split()) not in fitting
+    }
+    return problems, misfit
+
+
+def drop_misplaced_citations(
+    goal: str,
+    answer: str,
+    evidence: Sequence[EvidenceReference],
+    citations: Sequence[Citation],
+) -> tuple[str, list[str]]:
+    """The answer without labels that sit beside a fitting one but fit nothing themselves.
+
+    "Published in 1990 [your file] [goodreads.com]": the file never mentions 1990, so its
+    label goes and the web page's stays. Returns the cleaned answer and the removed labels.
+    """
+
+    removed: list[str] = []
+    for sentence in reversed(cited_sentences(goal, answer, evidence, citations)):
+        if not sentence.fitting or not sentence.misfit:
+            continue
+        group = answer[sentence.start : sentence.end]
+        for label in sentence.misfit:
+            group = group.replace(f" [{label}]", "", 1).replace(f"[{label}]", "", 1)
+            removed.append(label)
+        answer = answer[: sentence.start] + group + answer[sentence.end :]
+    return answer, removed
 
 
 def _titlecase_terms(value: str) -> set[str]:

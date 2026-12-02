@@ -153,6 +153,60 @@ class MemoryTests(unittest.TestCase):
         self.assertFalse(denied.allowed)
         self.assertTrue(allowed.allowed and result.success)
 
+    def _book_passages(self) -> list[RememberedPassage]:
+        def web(path: str, location: str, excerpt: str) -> RememberedPassage:
+            return RememberedPassage(
+                source_type="web",
+                source_id=f"web_{location}",
+                source_path=path,
+                excerpt=excerpt,
+                source_hash="c" * 64,
+                retrieval_tool="web_search",
+                retrieved_at=datetime.now(UTC),
+                metadata={"url": path, "relative_path": path, "location": location},
+            )
+
+        return [
+            web("https://aeon.co/foucault", "aeon.co", "Discipline and Punish (1975) is Foucault's central text."),
+            web(
+                "https://scholar.example.org/lookup?title=A+field+theoretical+conception+of+power",
+                "scholar.example.org",
+                "D Cartwright - Studies in social power, 1959.",
+            ),
+            web("https://press.example.org/forms", "press.example.org", "The Forms of Power by Thomas E. Wartenberg, 1990."),
+        ]
+
+    def test_a_finding_todays_checks_would_fail_is_not_recalled(self) -> None:
+        aeon, scholar, _ = self._book_passages()
+        self.store.remember(
+            question="What is the title of Wartenberg's book on power?",
+            answer=(
+                "Wartenberg's book on power is titled 'A Field Theoretical Conception of Power'. "
+                f"[{aeon.source_path} (aeon.co)] [{scholar.source_path} (scholar.example.org)]"
+            ),
+            run_id="wrong",
+            passages=[aeon, scholar],
+        )
+        out = self.recall("What is the title of Wartenberg's book on power?")
+        self.assertEqual(out.findings_matched, 1)
+        self.assertEqual(out.passages, [])
+        self.assertEqual(out.dropped_failed_recheck, 2)
+
+    def test_a_passage_cited_only_where_it_fits_nothing_is_not_recalled(self) -> None:
+        aeon, _, press = self._book_passages()
+        self.store.remember(
+            question="What is the title of Wartenberg's book on power?",
+            answer=(
+                "Thomas E. Wartenberg wrote The Forms of Power in 1990. "
+                f"[{press.source_path} (press.example.org)] [{aeon.source_path} (aeon.co)]"
+            ),
+            run_id="right",
+            passages=[aeon, press],
+        )
+        out = self.recall("Which book on power did Wartenberg write?")
+        self.assertEqual([item.source_path for item in out.passages], [press.source_path])
+        self.assertEqual(out.dropped_failed_recheck, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -156,7 +156,11 @@ def remembered_passages(response: AgentResponse) -> list[RememberedPassage]:
                 pass
         metadata = {key: item.metadata[key] for key in _KEPT_METADATA if key in item.metadata}
         metadata["first_retrieved_at"] = retrieved_at.isoformat()
-        tool = str(item.metadata.get("retrieval_tool") or "")
+        if item.locator:
+            # With the path, it rebuilds the citation label the answer wrote, so a recalled
+            # finding can be re-graded sentence by sentence (agi_memory.recall.recheck).
+            metadata["locator"] = item.locator
+        tool =str(item.metadata.get("retrieval_tool") or "")
         passages.append(
             RememberedPassage(
                 source_type=str(source_type),

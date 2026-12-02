@@ -15,11 +15,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from agi_contracts import RiskLevel
+from agi_contracts import EvidenceReference, RiskLevel
+from agi_evaluation import finding_problems
 from agi_tools import BaseTool
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .store import FindingStore
+from .store import Finding, FindingStore
 
 MAX_QUERY_LENGTH = 400
 MAX_HASHED_BYTES = 104_857_600  # matches the largest document the search will read
@@ -58,6 +59,9 @@ class MemoryRecallOutput(BaseModel):
     findings_matched: int
     dropped_changed_files: int
     dropped_old_web_results: int
+    # Findings today's checks would fail (e.g. a title credited to the wrong author), and
+    # passages that were cited only for sentences they do not mention.
+    dropped_failed_recheck: int = 0
 
 
 @dataclass(frozen=True)
@@ -116,11 +120,18 @@ class MemoryRecall(BaseTool[MemoryRecallInput, MemoryRecallOutput]):
             for fact in self._store.related_facts(tool_input.query, limit=self._config.max_facts)
         ]
         seen: set[tuple[str, str]] = set()
-        changed = old = 0
+        changed = old = failed = 0
         for finding in findings:
+            problems, misfit = recheck(finding)
+            if problems:
+                failed += len(finding.passages)
+                continue
             for item in finding.passages:
                 key = (item.source_id, item.excerpt)
                 if key in seen:
+                    continue
+                if _label(item.source_path, item.metadata) in misfit:
+                    failed += 1
                     continue
                 seen.add(key)
                 if item.source_type == "web":
@@ -153,6 +164,7 @@ class MemoryRecall(BaseTool[MemoryRecallInput, MemoryRecallOutput]):
             findings_matched=len(findings),
             dropped_changed_files=changed,
             dropped_old_web_results=old,
+            dropped_failed_recheck=failed,
         )
 
     def _unchanged(self, source_id: str, metadata: dict[str, object], expected: str) -> bool:
@@ -181,3 +193,50 @@ class MemoryRecall(BaseTool[MemoryRecallInput, MemoryRecallOutput]):
             with self._lock:
                 self._hashes[cache_key] = digest
         return digest == expected
+
+
+def _label(source_path: str, metadata: dict[str, object]) -> str:
+    """The citation label the answer wrote for this passage: "<path> (<location>)"."""
+
+    return " ".join(f"{source_path} ({_locator(metadata)})".split())
+
+
+def _locator(metadata: dict[str, object]) -> str:
+    """Where in the source the passage was: stored since 2026-12-02; older findings kept
+    only a web page's location or a document's line numbers."""
+
+    for key in ("locator", "location"):
+        if isinstance(metadata.get(key), str) and metadata[key]:
+            return str(metadata[key])
+    start, end = metadata.get("line_start"), metadata.get("line_end")
+    if isinstance(start, int) and isinstance(end, int):
+        return f"lines {start}-{end}"
+    return "source"
+
+
+def recheck(finding: Finding) -> tuple[list[str], set[str]]:
+    """Today's grading of a remembered finding: (problems, labels of passages that fit nothing).
+
+    Findings were saved when their answers passed the checks of their day. A check added
+    since (a title credited to the wrong author, a citation beside a sentence it never
+    mentions) applies to them too, so a bad finding stops being recalled the moment the
+    grader learns to spot it.
+    """
+
+    evidence = []
+    for item in finding.passages:
+        try:
+            evidence.append(
+                EvidenceReference(
+                    source_id=item.source_id,
+                    source_path=item.source_path,
+                    locator=_locator(item.metadata),
+                    excerpt=item.excerpt,
+                    metadata={"source_type": item.source_type, **item.metadata},
+                )
+            )
+        except ValueError:
+            continue
+    if not evidence:
+        return [], set()
+    return finding_problems(finding.question, finding.answer, evidence)

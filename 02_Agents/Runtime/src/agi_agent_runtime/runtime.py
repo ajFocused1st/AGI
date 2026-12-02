@@ -48,6 +48,7 @@ from agi_evaluation import (
     EvaluationExpectations,
     RuleBasedEvaluator,
     contains_uncertainty_statement,
+    drop_misplaced_citations,
     missing_quantity,
     unanswered_parts,
     stated_absence_evidence,
@@ -166,6 +167,59 @@ _ASKS_FOR_WEB = re.compile(
     r"|\b(on|from) the (web|internet)\b|\bweb search\b",
     re.IGNORECASE,
 )
+# Words in the web part of a question that point back at its first part: "that thinker's",
+# "this company", "their", "his".
+_REFERS_BACK = re.compile(
+    r"\b(?:that|this|those|these|the same|said)\s+[a-z]+(?:['’]s)?\b|\b(?:their|his|her|its|them|him)\b",
+    re.IGNORECASE,
+)
+_WEB_PART_LEAD = re.compile(r"^\s*(?:for|to find(?: out)?|about|what|on)\s+", re.IGNORECASE)
+
+
+def chained_web_part(goal: str) -> str | None:
+    """The web part of "<document question> then search the web for <that thing>", or None.
+
+    Only when the question asks something before the web request and the web part points
+    back at it; a question that names what to search for is searched as asked.
+    """
+
+    match = _ASKS_FOR_WEB.search(goal)
+    if match is None or len(re.findall(r"[A-Za-z]{3,}", goal[: match.start()])) < 3:
+        return None
+    web_part = _WEB_PART_LEAD.sub("", goal[match.end():]).strip(" .?!")
+    return web_part if web_part and _REFERS_BACK.search(web_part) else None
+
+
+_ANSWER_NAME = re.compile(r"\b[A-Z][\w’'-]*(?:\s+(?:[A-Z]\.|[A-Z][\w’'-]*))*")
+
+
+def _answer_names_from_documents(state: Any, goal: str) -> list[str]:
+    """Names the answer took from the documents and the question did not already state."""
+
+    answer = re.sub(r"\[[^\]]*\]", " ", state.answer_text or "")
+    documents = " ".join(
+        " ".join((item.excerpt or "").split())
+        for item in state.evidence
+        if item.metadata.get("source_type", "document") == "document"
+    ).casefold()
+    asked = goal.casefold()
+    names: list[str] = []
+    # A middle initial ("Thomas E. Wartenberg") does not end a sentence.
+    for sentence in re.split(r"(?<=[.!?])(?<!\s[A-Z]\.)\s+", " ".join(answer.split())):
+        for match in _ANSWER_NAME.finditer(sentence):
+            name = re.sub(r"['’]s$", "", match.group(0)).strip()
+            if match.start() == 0 and " " not in name:
+                continue  # a capital that only starts the sentence
+            if len(name) < 3 or name.casefold() in asked or name.casefold() not in documents:
+                continue
+            if name.split()[0].casefold() in {"the", "a", "an", "this", "that", "it", "in", "on"}:
+                name = name.split(maxsplit=1)[1] if " " in name else ""
+                if not name or name.casefold() in asked:
+                    continue
+            names.append(name)
+    return list(dict.fromkeys(names))[:2]
+
+
 _FOLLOW_UP_ROUNDS = {
     ReasoningTier.FAST: 0,
     ReasoningTier.STANDARD: 1,
@@ -556,19 +610,43 @@ class AgentRuntime:
             or not _ASKS_FOR_WEB.search(query)
             or not self._web_allowed(state)
             or any(item.tool_name == WEB_SEARCH_TOOL for item in state.tool_call_drafts)
+            # "Which thinker ...? Then search the web for that thinker's book": the web part
+            # needs the documents' answer first (see _chained_web_search).
+            or chained_web_part(query) is not None
         ):
             return None
         return ToolCallDraft(
             tool_name=WEB_SEARCH_TOOL, arguments={"query": query}, purpose="host_web_request"
         )
 
-    async def _web_fallback(self, state: _RunState) -> bool:
+    async def _chained_web_search(self, state: _RunState) -> bool:
+        """The web part of a two-step question, searched with what the documents answered.
+
+        "Which thinker is the model inspired by? Then search the web for that thinker's
+        book" names nobody the web can look up. Once the first answer names the thinker
+        from the documents, the web is searched for that name plus the web part's own words.
+        Only names the user's question asked the documents for are sent, nothing else from
+        the documents. True if the search added evidence.
+        """
+
+        goal = " ".join(state.request.goal.split())
+        web_part = chained_web_part(goal)
+        if web_part is None:
+            return False
+        names = _answer_names_from_documents(state, goal)
+        subject = _REFERS_BACK.sub(" ", web_part)
+        query = " ".join(f"{' '.join(names)} {subject}".split()) if names else goal
+        return await self._web_fallback(state, query=query[:200], purpose="host_web_chained")
+
+    async def _web_fallback(
+        self, state: _RunState, *, query: str | None = None, purpose: str = "host_web_fallback"
+    ) -> bool:
         """Search the web once when the documents left the answer unsure; True if it found any."""
 
         limits = [state.profile.max_tool_calls, self._routing_policy.budget.max_tool_calls]
         if state.requirements.maximum_tool_calls is not None:
             limits.append(state.requirements.maximum_tool_calls)
-        query = " ".join(state.request.goal.split())[:200].strip()
+        query = " ".join((query or state.request.goal).split())[:200].strip()
         if (
             not query
             or not self._web_allowed(state)
@@ -584,9 +662,9 @@ class AgentRuntime:
         before = content(state.evidence)
         await self._dispatch(
             state,
-            [ToolCallDraft(tool_name=WEB_SEARCH_TOOL, arguments={"query": query}, purpose="host_web_fallback")],
+            [ToolCallDraft(tool_name=WEB_SEARCH_TOOL, arguments={"query": query}, purpose=purpose)],
         )
-        state.host_actions.append({"action": "host_web_fallback", "tool_name": WEB_SEARCH_TOOL})
+        state.host_actions.append({"action": purpose, "tool_name": WEB_SEARCH_TOOL})
         return bool(content(state.evidence) - before)
 
     async def _readable_plan(
@@ -1087,6 +1165,18 @@ class AgentRuntime:
         if bridged is not None:
             draft, result = bridged
             state.response_requirement_results[-1] = result
+        if self._calls_left(state) >= 1 and await self._chained_web_search(state):
+            # The documents answered the first part; the web results answer the rest.
+            note = (
+                "Web search results for the second part of the question were added to the "
+                "evidence. Keep what the documents answered, citing them, and answer the web "
+                "part only from a web result that is about the same person, work or thing; cite "
+                "it and say it comes from the web. A web result about someone else with a "
+                "similar topic does not count: if none fits, say the web results do not state it."
+            )
+            retried = await self._reask(state, "answer_web", note)
+            if retried is not None:
+                draft, result = retried
         parts = (
             unfinished_total(state.request.goal, state.answer_text, _computed_values(state))
             if result.valid
@@ -1901,6 +1991,22 @@ class AgentRuntime:
                 state.host_actions.append({"action": "cited_stated_absence", "count": len(stated)})
         state.citations, citation_errors = self._resolve_citations(requested_ids, state.evidence)
         state.errors.extend(citation_errors)
+        # A source cited beside a fitting one that mentions none of the sentence's names or
+        # numbers ("published in 1990 [a file without 1990] [the publisher's page]") is
+        # removed: showing it, or remembering it, would claim support that is not there.
+        cleaned, dropped = drop_misplaced_citations(
+            state.request.goal, state.answer_text, state.evidence, state.citations
+        )
+        if dropped:
+            state.answer_text = cleaned
+            still_shown = {
+                " ".join(label.split()) for label in re.findall(r"\[([^\]\n]+)\]", cleaned)
+            }
+            state.citations = [
+                citation for citation in state.citations
+                if " ".join((citation.label or "").split()) in still_shown
+            ]
+            state.host_actions.append({"action": "dropped_misplaced_citations", "labels": dropped[:10]})
         # A claim that only states missing information is not a factual claim to cite.
         uncited_claims = (
             [

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from urllib.parse import unquote_plus
 from pathlib import Path
 
 from agi_agent_runtime import AgentRuntime, AtomicJsonRunStore
@@ -41,7 +42,9 @@ class WebFallbackTests(unittest.IsolatedAsyncioTestCase):
         (root / "kestrel.md").write_text(
             "# Kestrel Pump\n\n[K1] Kestrel moves 40 litres per minute.\n", encoding="utf-8"
         )
+        self.root = root
         self.web_queries: list[str] = []
+        self.web_description = "Every Kestrel pump carries a five-year warranty."
 
         def transport(url: str, headers: dict[str, str], timeout: float) -> dict[str, object]:
             self.web_queries.append(url)
@@ -51,7 +54,7 @@ class WebFallbackTests(unittest.IsolatedAsyncioTestCase):
                         {
                             "title": "Kestrel Pump warranty terms",
                             "url": "https://pumps.example.com/kestrel/warranty",
-                            "description": "Every Kestrel pump carries a five-year warranty.",
+                            "description": self.web_description,
                         }
                     ]
                 }
@@ -172,6 +175,31 @@ class WebFallbackTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(phases, ["plan", "answer", "observe"])
         self.assertNotIn(WEB, self.tools_used(record))
         self.assertEqual(self.web_queries, [])
+
+    async def test_a_web_part_that_points_back_is_searched_with_the_documents_answer(self) -> None:
+        self.web_description = "Mara Lindqvist founded Fjord Hydraulics in Bergen."
+        (self.root / "design.md").write_text(
+            "# Design\n\n[D1] The Kestrel pump was designed by Mara K. Lindqvist.\n", encoding="utf-8"
+        )
+        goal = "Who designed the Kestrel pump? Then search the web for that designer's company."
+        record, phases = await self.run_case(
+            [
+                plan({"tool_name": SEARCH, "arguments": {"query": "Kestrel pump designer"}}),
+                reply({"answer": "The Kestrel pump was designed by Mara K. Lindqvist."}),
+                reply({"answer": "The Kestrel pump was designed by Mara K. Lindqvist, who founded Fjord Hydraulics."}),
+            ],
+            goal=goal,
+        )
+        self.assertEqual(phases, ["plan", "answer", "answer_web"])
+        self.assertEqual(len(self.web_queries), 1)
+        sent = unquote_plus(self.web_queries[0])
+        # The name the documents gave, plus the web part's own words; nothing else from them.
+        self.assertIn("Mara K. Lindqvist", sent)
+        self.assertIn("company", sent)
+        self.assertNotIn("litres", sent)
+        self.assertNotIn("that designer", sent)
+        self.assertIn({"action": "host_web_chained", "tool_name": WEB}, record.metadata["host_actions"])
+        self.assertIn("Fjord Hydraulics", record.response.answer)
 
 
 if __name__ == "__main__":
