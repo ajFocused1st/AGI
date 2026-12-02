@@ -173,6 +173,11 @@ _REFERS_BACK = re.compile(
     r"\b(?:that|this|those|these|the same|said)\s+[a-z]+(?:['’]s)?\b|\b(?:their|his|her|its|them|him)\b",
     re.IGNORECASE,
 )
+_WEB_PART_TAIL = re.compile(
+    r",?\s+(?:and|then)\s+(?:then\s+)?(?:calculate|compute|work out|subtract|add|multiply|divide|"
+    r"compare|summari[sz]e)\b.*$",
+    re.IGNORECASE | re.DOTALL,
+)
 _WEB_PART_LEAD = re.compile(r"^\s*(?:for|to find(?: out)?|about|what|on)\s+", re.IGNORECASE)
 
 
@@ -186,7 +191,9 @@ def chained_web_part(goal: str) -> str | None:
     match = _ASKS_FOR_WEB.search(goal)
     if match is None or len(re.findall(r"[A-Za-z]{3,}", goal[: match.start()])) < 3:
         return None
-    web_part = _WEB_PART_LEAD.sub("", goal[match.end():]).strip(" .?!")
+    web_part = _WEB_PART_LEAD.sub("", goal[match.end():])
+    # "..., and calculate how many years passed": the sum is not part of what to search for.
+    web_part = _WEB_PART_TAIL.sub("", web_part).strip(" .?!\"'")
     return web_part if web_part and _REFERS_BACK.search(web_part) else None
 
 
@@ -840,11 +847,55 @@ class AgentRuntime:
                 )
             )
 
+    def _hold_web_for_chain(
+        self, state: _RunState, proposals: list[ToolCallDraft]
+    ) -> list[ToolCallDraft]:
+        """Web searches the model plans before a two-step question's chained search.
+
+        "Which thinker ...? Then search the web for that thinker's book": a web search
+        planned before the documents have answered cannot name the thinker, and once made
+        it would use up the question's web search. Until the chained search has run (see
+        _chained_web_search), the model's own web searches are held back.
+        """
+
+        if not self._chain_reserve(state):
+            return proposals
+        kept = [
+            item for item in proposals
+            if item.tool_name != WEB_SEARCH_TOOL or item.purpose == "host_web_chained"
+        ]
+        # Other calls may not use the last tool call: it is kept for the chained search.
+        limits = [state.profile.max_tool_calls, self._routing_policy.budget.max_tool_calls]
+        if state.requirements.maximum_tool_calls is not None:
+            limits.append(state.requirements.maximum_tool_calls)
+        room = min(limits) - state.governor.ledger.tool_attempts - 1
+        others = [item for item in kept if item.purpose != "host_web_chained"]
+        if len(others) > max(room, 0):
+            allowed = {id(item) for item in others[: max(room, 0)]}
+            kept = [item for item in kept if item.purpose == "host_web_chained" or id(item) in allowed]
+        if len(kept) < len(proposals):
+            state.host_actions.append(
+                {"action": "held_web_search_for_chain", "count": len(proposals) - len(kept)}
+            )
+        return kept
+
+    def _chain_reserve(self, state: _RunState) -> int:
+        """1 while a two-step question's chained web search is still to run, else 0."""
+
+        if (
+            chained_web_part(state.request.goal) is None
+            or not self._web_allowed(state)
+            or any(request.tool_name == WEB_SEARCH_TOOL for request in state.tool_requests)
+        ):
+            return 0
+        return 1
+
     async def _dispatch(
         self, state: _RunState, proposals: list[ToolCallDraft]
     ) -> list[ToolCallDraft]:
         """Validate/repair arguments, execute approved calls, and rebuild the evidence."""
 
+        proposals = self._hold_web_for_chain(state, proposals)
         proposals = self._within_tool_limits(state, proposals)
         (
             valid_proposals,
@@ -1416,7 +1467,12 @@ class AgentRuntime:
         limits = [state.profile.max_tool_calls, self._routing_policy.budget.max_tool_calls]
         if requirements.maximum_tool_calls is not None:
             limits.append(requirements.maximum_tool_calls)
-        slots_left = min(limits) - state.governor.ledger.tool_attempts - 1  # keep the calculator
+        slots_left = (
+            min(limits)
+            - state.governor.ledger.tool_attempts
+            - 1  # keep the calculator
+            - self._chain_reserve(state)  # and a two-step question's web search
+        )
         if slots_left < 1:
             return False
         try:

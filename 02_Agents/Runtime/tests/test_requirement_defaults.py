@@ -76,6 +76,16 @@ class RequirementDefaultTests(unittest.TestCase):
             forbidden=["move_file"],
         )
 
+    def test_a_calculation_on_something_looked_up_is_cited_research(self) -> None:
+        self.check(
+            "Which thinker is the model inspired by? Then search the web for the year that "
+            "thinker's book was published, and calculate how many years passed until 2026.",
+            required=["read_only_file_search", "calculator"],
+            grounded=True,
+        )
+        for plain in ("Calculate 37 * 14", "How much is 12 squared?", "Calculate the square root of 144"):
+            self.assertFalse(infer_task_requirements(plain, TOOLS).requires_grounding, plain)
+
     def test_no_tools_means_no_required_capabilities(self) -> None:
         result = infer_task_requirements("Who maintains the payroll export job?", [])
         self.assertEqual(result.required_capabilities, [])

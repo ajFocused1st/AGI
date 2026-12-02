@@ -201,6 +201,40 @@ class WebFallbackTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn({"action": "host_web_chained", "tool_name": WEB}, record.metadata["host_actions"])
         self.assertIn("Fjord Hydraulics", record.response.answer)
 
+    def test_the_web_part_leaves_out_the_calculation_that_follows_it(self) -> None:
+        from agi_agent_runtime.runtime import chained_web_part
+
+        self.assertEqual(
+            chained_web_part(
+                "Who designed the Kestrel pump? Then search the web for the year that designer "
+                "was born, and calculate how old they were in 2020."
+            ),
+            "the year that designer was born",
+        )
+
+    async def test_a_web_search_the_model_plans_early_waits_for_the_name(self) -> None:
+        self.web_description = "Mara Lindqvist founded Fjord Hydraulics in Bergen."
+        (self.root / "design.md").write_text(
+            "# Design\n\n[D1] The Kestrel pump was designed by Mara K. Lindqvist.\n", encoding="utf-8"
+        )
+        goal = "Who designed the Kestrel pump? Then search the web for that designer's company."
+        record, phases = await self.run_case(
+            [
+                plan(
+                    {"tool_name": SEARCH, "arguments": {"query": "Kestrel pump designer"}},
+                    {"tool_name": WEB, "arguments": {"query": "Kestrel pump designer company"}},
+                ),
+                reply({"answer": "The Kestrel pump was designed by Mara K. Lindqvist."}),
+                reply({"answer": "The Kestrel pump was designed by Mara K. Lindqvist, who founded Fjord Hydraulics."}),
+            ],
+            goal=goal,
+        )
+        self.assertEqual(len(self.web_queries), 1)
+        self.assertIn("Mara K. Lindqvist", unquote_plus(self.web_queries[0]))
+        actions = [action["action"] for action in record.metadata["host_actions"]]
+        self.assertIn("held_web_search_for_chain", actions)
+        self.assertIn("host_web_chained", actions)
+
 
 if __name__ == "__main__":
     unittest.main()

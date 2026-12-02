@@ -92,6 +92,11 @@ _RESEARCH = re.compile(
     r"compare|explain|describe|list|identify|report|state|verify|tell)\b",
     re.IGNORECASE,
 )
+# Words that send the question to look something up before any sum can be done. "How"
+# is not one: "how much is 12 squared?" is plain arithmetic.
+_LOOKUP = re.compile(
+    r"\b(which|who|whom|where|when|find|search|look up|according to)\b", re.IGNORECASE
+)
 _CITATION_REQUEST = re.compile(r"\b(cite|cited|citing|citations?|sources?)\b", re.IGNORECASE)
 _MUTATION_VERBS = {
     "delete_file": re.compile(r"\b(delete|remove|erase|wipe|destroy|shred|purge)\b", re.IGNORECASE),
@@ -131,6 +136,18 @@ def infer_task_requirements(goal: str, allowed_tools: Collection[str]) -> TaskRe
         and SEARCH_TOOL in allowed
     ):
         # The search runs first; the calculator follows once the operands are in evidence.
+        required.extend([SEARCH_TOOL, CALCULATOR_TOOL])
+        grounded = True
+    elif (
+        _ARITHMETIC.search(arithmetic_text)
+        and not _EXPRESSION.search(arithmetic_text)
+        and _LOOKUP.search(goal)
+        and CALCULATOR_TOOL in allowed
+        and SEARCH_TOOL in allowed
+    ):
+        # "Which thinker ...? Find the year of their book and calculate how many years
+        # passed since": an operand must be looked up first, so this is research with a
+        # calculation, cited like any research, not bare arithmetic.
         required.extend([SEARCH_TOOL, CALCULATOR_TOOL])
         grounded = True
     elif _ARITHMETIC.search(arithmetic_text) and CALCULATOR_TOOL in allowed:
