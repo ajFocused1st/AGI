@@ -36,6 +36,16 @@ class FollowUpTests(unittest.IsolatedAsyncioTestCase):
         for question in ("How many litres does the South tank hold?", "Who leads the Lantern Audit?"):
             self.assertFalse(leans_on_context(question), question)
 
+    def test_an_opening_why_or_an_existential_there_is_not_a_reference(self) -> None:
+        for question in (
+            "why is there massive flooding in the United States",
+            "Are there any open orders?",
+            "There are 4 tanks. How many hold water?",
+        ):
+            self.assertFalse(leans_on_context(question), question)
+        for question in ("Why?", "why not?", "What is the weather there?", "Why did they lower it?"):
+            self.assertTrue(leans_on_context(question), question)
+
     async def test_a_follow_up_is_rewritten_to_stand_alone(self) -> None:
         model = ScriptedRewriter({"question": "How many litres does the South tank hold?"})
         resolved = await resolve_follow_up(model, "m", EARLIER, "And the South tank?")

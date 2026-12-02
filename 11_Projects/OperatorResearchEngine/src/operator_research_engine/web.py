@@ -15,6 +15,7 @@ import asyncio
 import json
 import webbrowser
 from collections.abc import AsyncIterator, Callable, Sequence
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -22,6 +23,7 @@ from uuid import UUID
 from agi_agent_runtime import ReasoningTier
 from agi_contracts import AgentResponse
 from agi_memory import Conversation, ConversationBook, taught_fact_text
+from agi_monitoring import RunLogReader, benchmark_history, dashboard
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -52,6 +54,8 @@ class Console:
         self.busy = asyncio.Lock()
         # One conversation per browser tab, for follow-up questions; memory only.
         self.conversations = ConversationBook()
+        # Run-log summaries for the monitoring page, cached between requests.
+        self.run_logs = RunLogReader(settings.runtime_root / "logs")
 
     async def engine(self, tier: ReasoningTier | None = None) -> OperatorResearchEngine:
         tier = tier or self.settings.reasoning_tier
@@ -133,6 +137,18 @@ def run_payload(response: dict[str, Any], record: dict[str, Any] | None) -> dict
         "tokens": usage.get("total_tokens"),
         "started_at": record.get("started_at"),
     }
+
+
+def _profile_id(path: Path) -> str:
+    """The id line of an agent profile file ("id: researcher-real")."""
+
+    try:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("id:"):
+                return line.partition(":")[2].strip()
+    except OSError:
+        pass
+    return ""
 
 
 def _history(console: Console, limit: int) -> list[dict[str, Any]]:
@@ -251,6 +267,23 @@ def create_app(console: Console, static_dir: Path | None = None) -> FastAPI:
                 "memory": _memory_status(engine),
             }
         )
+
+    @app.get("/api/monitoring")
+    async def monitoring(
+        days: int | None = Query(default=30, ge=1, le=3650),
+        scope: str = Query(default="mine", pattern="^(mine|benchmarks|all)$"),
+    ) -> JSONResponse:
+        """The monitoring dashboard: runs in the range and scope, plus benchmark history."""
+
+        since = datetime.now(UTC) - timedelta(days=days) if days else None
+        runs = await asyncio.to_thread(console.run_logs.recent, since)
+        own = {_profile_id(console.settings.profile_path)}
+        report = dashboard(runs, days=days, own_profiles=own, scope=scope)
+        report["own_profile"] = sorted(own)
+        report["benchmarks"] = await asyncio.to_thread(
+            benchmark_history, console.settings.runtime_root / "answer_keys"
+        )
+        return JSONResponse(report)
 
     @app.get("/api/history")
     async def history(limit: int = Query(default=HISTORY_LIMIT, ge=1, le=200)) -> JSONResponse:

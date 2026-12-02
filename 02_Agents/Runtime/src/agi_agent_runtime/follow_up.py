@@ -23,7 +23,7 @@ MAX_RESOLVED_CHARS = 600
 # researched as asked, with no extra model call.
 _LEANS_ON_CONTEXT = re.compile(
     r"^\s*(and|but|also|so|then|what about|how about|same|and what|and how|and who|and when|"
-    r"and where|and which|why|compared)\b"
+    r"and where|and which|why(?=\s*(?:\?|$|not\b|so\b))|compared)\b"
     r"|\b(it|its|it's|they|them|their|theirs|that|those|these|this one|that one|there|"
     r"he|she|him|her|his|hers|the same|the other|the others|the former|the latter|"
     r"instead|previous|earlier|above|mentioned)\b",
@@ -37,8 +37,22 @@ class Turn:
     answer: str
 
 
+# "Is there ...?", "there are ..." only say something exists; they point at nothing earlier.
+_EXISTENTIAL_THERE = re.compile(
+    r"\b(?:is|are|was|were|will be|has been|have been)\s+there\b"
+    r"|\bthere(?:'s|\s+(?:is|are|was|were|will|has|have))\b",
+    re.IGNORECASE,
+)
+
+
 def leans_on_context(question: str) -> bool:
-    return bool(_LEANS_ON_CONTEXT.search(question))
+    """Whether the question refers back to an earlier one ("and the South site?", "why not?").
+
+    A question that opens with "why" ("why is there flooding?") stands alone; only a bare
+    "why?", "why not?" or "why so?" leans on what came before.
+    """
+
+    return bool(_LEANS_ON_CONTEXT.search(_EXISTENTIAL_THERE.sub(" ", question)))
 
 
 async def resolve_follow_up(

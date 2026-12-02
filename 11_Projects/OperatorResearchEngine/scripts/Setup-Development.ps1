@@ -22,6 +22,7 @@ $SourceRoots = @(
     (Join-Path $WorkspaceRoot '07_Models\Adapters\Ollama\src'),
     (Join-Path $WorkspaceRoot '07_Models\Adapters\RunPod\src'),
     (Join-Path $WorkspaceRoot '02_Agents\Runtime\src'),
+    (Join-Path $WorkspaceRoot '15_Monitoring\src'),
     (Join-Path $ProjectRoot 'src')
 )
 
@@ -42,7 +43,7 @@ $PathFile = Join-Path $SitePackages 'agi_workspace_sources.pth'
     [System.Text.UTF8Encoding]::new($false)
 )
 
-& $Python -c "import agi_agent_runtime, agi_cognition, agi_contracts, agi_evaluation, agi_memory, agi_ollama, agi_runpod, agi_tools, operator_research_engine; print('Development environment ready.')"
+& $Python -c "import agi_agent_runtime, agi_cognition, agi_contracts, agi_evaluation, agi_memory, agi_monitoring, agi_ollama, agi_runpod, agi_tools, operator_research_engine; print('Development environment ready.')"
 if ($LASTEXITCODE -ne 0) {
     throw 'Development import validation failed.'
 }

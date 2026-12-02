@@ -182,6 +182,15 @@ class ConsoleServerTests(unittest.TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(self.client.get("/api/facts").json(), [])
 
+    def test_the_monitoring_page_summarises_saved_runs(self) -> None:
+        self.client.get("/api/ask", params={"q": "How much stock is at North?"})
+        report = self.client.get("/api/monitoring", params={"days": 3650, "scope": "all"}).json()
+        self.assertEqual(report["questions"], 1)
+        self.assertEqual(report["verdicts"]["passed"], 1)
+        self.assertEqual(report["tools"][0]["tool"], "read_only_file_search")
+        self.assertIn("calibration", report["benchmarks"])
+        self.assertEqual(self.client.get("/api/monitoring", params={"scope": "everything"}).status_code, 422)
+
     def test_saved_runs_are_listed_and_reopened(self) -> None:
         self.client.get("/api/ask", params={"q": "How much stock is at North?"})
         history = self.client.get("/api/history").json()
