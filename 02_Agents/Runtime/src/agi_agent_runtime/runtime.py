@@ -83,6 +83,11 @@ _ASKS_FOR_ROW_COUNT = re.compile(
     r"\b(items?|item lines|lines|line items|products|entries|rows|skus|records|kinds|types|models)\b",
     re.IGNORECASE,
 )
+# Item, part and order codes: "WHL-304", "BRK-104", "BCS-2026-041", "Q-04DY". Letters
+# and digits joined by hyphens, at least one of each.
+_ITEM_CODE = re.compile(
+    r"(?<![\w-])(?=[A-Z0-9-]*\d)(?=[A-Z0-9-]*[A-Z])[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+(?![\w-])"
+)
 # Verified findings from past runs, re-checked against their sources before use.
 MEMORY_TOOL = "memory_recall"
 # Questions whose answer is an extreme or an average over table rows: a search shows only
@@ -914,7 +919,13 @@ class AgentRuntime:
         draft = FollowUpDraft.model_validate(model_response.structured_output)
         proposals = _executable_tool_calls(draft.tool_calls, self._tools.tools)
         # An entry with content but no tool name is a lost call, not "no call": record it.
-        lost = sum(1 for item in draft.tool_calls if not item.tool_name and not item.is_empty())
+        lost = sum(
+            1
+            for item in draft.tool_calls
+            if not item.tool_name
+            and not item.is_empty()
+            and _inferred_tool_name(item, self._tools.tools) is None
+        )
         if lost:
             state.errors.append(
                 ErrorDetail(
@@ -1067,6 +1078,34 @@ class AgentRuntime:
                 if bridged is not None and bridged[1].valid:
                     draft, result = bridged
                     state.response_requirement_results[-1] = result
+        if (
+            state.requirements.requires_grounding
+            and (
+                (draft is not None and draft.insufficient_evidence)
+                or contains_uncertainty_statement(state.answer_text)
+            )
+            and await self._named_code_search(state)
+        ):
+            # (After any repair: a repaired answer often says what is missing.)
+            # The answer names the items it lacks by code ("no price for WHL-304"): their
+            # records were looked up; one more round lets the model compute with them.
+            gap = (
+                "the records for the item codes the draft answer reported missing were "
+                "retrieved; compute what the question asks from the evidence"
+            )
+            if self._calls_left(state) >= 2:
+                await self._follow_up_round(state, [gap])
+            if self._calls_left(state) >= 1:
+                # Kept only if it passes its checks; otherwise the earlier answer stands.
+                retried = await self._reask(
+                    state,
+                    "answer_followup",
+                    "The records for the item codes your previous answer said were missing "
+                    "are now in the evidence. Answer the question from the evidence, showing "
+                    "any calculation with the cited figures.",
+                )
+                if retried is not None:
+                    draft, result = retried
         if not result.valid and state.evidence and _can_use_fallback_response(result):
             draft = _fallback_answer_draft(
                 goal=state.request.goal,
@@ -1143,6 +1182,52 @@ class AgentRuntime:
                 state.response_requirement_result,
             ) = previous
         return draft, result
+
+    async def _named_code_search(self, state: _RunState) -> bool:
+        """Search for the item codes an unsure answer names; True if new evidence came back.
+
+        "The evidence does not contain the unit price for WHL-304" names exactly what to
+        look up. All the codes go into one search, since a table lookup returns every row
+        holding any of them. Only codes not already searched for, and only when a search
+        slot and a model call for the new answer remain.
+        """
+
+        if (
+            HOST_RETRIEVAL_TOOL not in self._allowed_capabilities(state)
+            or not self._routing_policy.allow_retrieval
+            or self._calls_left(state) < 1
+        ):
+            return False
+        limits = [state.profile.max_tool_calls, self._routing_policy.budget.max_tool_calls]
+        if state.requirements.maximum_tool_calls is not None:
+            limits.append(state.requirements.maximum_tool_calls)
+        if min(limits) - state.governor.ledger.tool_attempts <= 0:
+            return False
+        searched = " ".join(
+            str(request.arguments.get("query", "")) for request in state.tool_requests
+            if request.tool_name == HOST_RETRIEVAL_TOOL
+        )
+        codes = [
+            code
+            for code in dict.fromkeys(_ITEM_CODE.findall(_strip_citation_labels(state.answer_text)))
+            if code not in searched
+        ][:6]
+        if not codes:
+            return False
+
+        def content(items: list[EvidenceReference]) -> set[tuple[str, str | None, str | None]]:
+            return {(item.source_id, item.locator, item.excerpt) for item in items}
+
+        before = content(state.evidence)
+        query = " ".join(codes)[:200]
+        await self._dispatch(
+            state,
+            [ToolCallDraft(tool_name=HOST_RETRIEVAL_TOOL, arguments={"query": query}, purpose="host_code_search")],
+        )
+        state.host_actions.append(
+            {"action": "host_code_search", "tool_name": HOST_RETRIEVAL_TOOL, "codes": codes}
+        )
+        return bool(content(state.evidence) - before)
 
     async def _bridge_search(self, state: _RunState) -> list[str]:
         """Search for a person the draft answer introduced; the names, if new evidence was found.
@@ -2653,27 +2738,61 @@ def _executable_tool_calls(
     tool_calls: list[ToolCallDraft], tools: Mapping[str, ToolDefinition]
 ) -> list[ToolCallDraft]:
     """Entries that name a tool, with arguments the model wrote beside ``arguments``
-    moved inside it when the named tool declares them. Other unknown keys are discarded."""
+    moved inside it when the named tool declares them. Other unknown keys are discarded.
+
+    An entry that names no tool but whose arguments fit one tool exactly is given that
+    tool's name (see ``_inferred_tool_name``) instead of being lost.
+    """
 
     executable: list[ToolCallDraft] = []
     for tool_call in tool_calls:
-        if not isinstance(tool_call.tool_name, str) or not tool_call.tool_name.strip():
-            continue
+        name = tool_call.tool_name if isinstance(tool_call.tool_name, str) else None
+        if not name or not name.strip():
+            name = _inferred_tool_name(tool_call, tools)
+            if name is None:
+                continue
         arguments = dict(tool_call.arguments)
-        definition = tools.get(tool_call.tool_name)
+        definition = tools.get(name)
         declared = definition.input_schema.get("properties", {}) if definition is not None else {}
         for key, value in (tool_call.model_extra or {}).items():
             if key in declared and key not in arguments:
                 arguments[key] = value
         executable.append(
             ToolCallDraft(
-                tool_name=tool_call.tool_name,
+                tool_name=name,
                 arguments=arguments,
                 purpose=tool_call.purpose,
                 related_step_id=tool_call.related_step_id,
             )
         )
     return executable
+
+
+def _inferred_tool_name(tool_call: ToolCallDraft, tools: Mapping[str, ToolDefinition]) -> str | None:
+    """The tool an unnamed call must mean, judged only by its arguments.
+
+    Small models sometimes write {"arguments": {"query": "WHL-301 price"}} and forget the
+    tool name. The call is kept when its argument names fit a tool's declared arguments
+    (all of the tool's required ones present, none it does not declare). When several
+    tools fit, as a bare "query" fits every search, the document search is chosen:
+    documents come first. Nothing is guessed when no tool fits.
+    """
+
+    supplied = set(tool_call.arguments) | set(tool_call.model_extra or {})
+    supplied -= {"purpose", "related_step_id", "reason", "description"}
+    if not supplied:
+        return None
+    fitting = [
+        name
+        for name, definition in tools.items()
+        if supplied <= set(definition.input_schema.get("properties", {}))
+        and set(definition.input_schema.get("required", [])) <= supplied
+    ]
+    if len(fitting) == 1:
+        return fitting[0]
+    if HOST_RETRIEVAL_TOOL in fitting:
+        return HOST_RETRIEVAL_TOOL
+    return None
 
 
 def _fallback_answer_draft(
@@ -3095,6 +3214,7 @@ def _verification_failures(evaluation: Any) -> list[str]:
     verification_checks = {
         "calculator_evidence_consistency",
         "document_evidence_support",
+        "asked_detail_answered",
     }
     failures: list[str] = []
     for check in evaluation.rule_based_checks:

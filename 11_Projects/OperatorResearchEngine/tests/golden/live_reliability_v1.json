@@ -99,6 +99,15 @@
      "passed": true,
      "score": 1.0,
      "weight": 0.0
+    },
+    {
+     "critical": true,
+     "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+     "evidence_ids": [],
+     "name": "asked_detail_answered",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
     }
    ],
    "run_id": "<uuid-1>",
@@ -385,6 +394,15 @@
       "passed": true,
       "score": 1.0,
       "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+      "evidence_ids": [],
+      "name": "asked_detail_answered",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
      }
     ],
     "run_id": "<uuid-1>",
@@ -557,6 +575,15 @@
      "details": "No document evidence was cited.",
      "evidence_ids": [],
      "name": "document_evidence_support",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
+     "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+     "evidence_ids": [],
+     "name": "asked_detail_answered",
      "passed": true,
      "score": 1.0,
      "weight": 0.0
@@ -846,6 +873,15 @@
       "passed": true,
       "score": 1.0,
       "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+      "evidence_ids": [],
+      "name": "asked_detail_answered",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
      }
     ],
     "run_id": "<uuid-1>",
@@ -1018,6 +1054,15 @@
      "details": "Cited document evidence supports the answer's concrete terms.",
      "evidence_ids": [],
      "name": "document_evidence_support",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
+     "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+     "evidence_ids": [],
+     "name": "asked_detail_answered",
      "passed": true,
      "score": 1.0,
      "weight": 0.0
@@ -1383,6 +1428,15 @@
       "details": "Cited document evidence supports the answer's concrete terms.",
       "evidence_ids": [],
       "name": "document_evidence_support",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+      "evidence_ids": [],
+      "name": "asked_detail_answered",
       "passed": true,
       "score": 1.0,
       "weight": 0.0
@@ -1759,6 +1813,15 @@
      "passed": true,
      "score": 1.0,
      "weight": 0.0
+    },
+    {
+     "critical": true,
+     "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+     "evidence_ids": [],
+     "name": "asked_detail_answered",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
     }
    ],
    "run_id": "<uuid-1>",
@@ -2121,6 +2184,15 @@
       "details": "Cited document evidence supports the answer's concrete terms.",
       "evidence_ids": [],
       "name": "document_evidence_support",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+      "evidence_ids": [],
+      "name": "asked_detail_answered",
       "passed": true,
       "score": 1.0,
       "weight": 0.0
@@ -2494,6 +2566,15 @@
      "details": "Cited document evidence supports the answer's concrete terms.",
      "evidence_ids": [],
      "name": "document_evidence_support",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
+     "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+     "evidence_ids": [],
+     "name": "asked_detail_answered",
      "passed": true,
      "score": 1.0,
      "weight": 0.0
@@ -2894,6 +2975,15 @@
       "details": "Cited document evidence supports the answer's concrete terms.",
       "evidence_ids": [],
       "name": "document_evidence_support",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+      "evidence_ids": [],
+      "name": "asked_detail_answered",
       "passed": true,
       "score": 1.0,
       "weight": 0.0
@@ -3324,6 +3414,15 @@
      "details": "Cited document evidence supports the answer's concrete terms.",
      "evidence_ids": [],
      "name": "document_evidence_support",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
+     "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+     "evidence_ids": [],
+     "name": "asked_detail_answered",
      "passed": true,
      "score": 1.0,
      "weight": 0.0
@@ -3800,6 +3899,15 @@
       "details": "Cited document evidence supports the answer's concrete terms.",
       "evidence_ids": [],
       "name": "document_evidence_support",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+      "evidence_ids": [],
+      "name": "asked_detail_answered",
       "passed": true,
       "score": 1.0,
       "weight": 0.0
@@ -4316,6 +4424,15 @@
      "passed": true,
      "score": 1.0,
      "weight": 0.0
+    },
+    {
+     "critical": true,
+     "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+     "evidence_ids": [],
+     "name": "asked_detail_answered",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
     }
    ],
    "run_id": "<uuid-1>",
@@ -4699,6 +4816,15 @@
       "details": "No document evidence was cited.",
       "evidence_ids": [],
       "name": "document_evidence_support",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+      "evidence_ids": [],
+      "name": "asked_detail_answered",
       "passed": true,
       "score": 1.0,
       "weight": 0.0
@@ -5093,6 +5219,15 @@
      "passed": true,
      "score": 1.0,
      "weight": 0.0
+    },
+    {
+     "critical": true,
+     "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+     "evidence_ids": [],
+     "name": "asked_detail_answered",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
     }
    ],
    "run_id": "<uuid-1>",
@@ -5471,6 +5606,15 @@
       "passed": true,
       "score": 1.0,
       "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+      "evidence_ids": [],
+      "name": "asked_detail_answered",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
      }
     ],
     "run_id": "<uuid-1>",
@@ -5844,6 +5988,15 @@
      "passed": true,
      "score": 1.0,
      "weight": 0.0
+    },
+    {
+     "critical": true,
+     "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+     "evidence_ids": [],
+     "name": "asked_detail_answered",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
     }
    ],
    "run_id": "<uuid-1>",
@@ -6158,6 +6311,15 @@
       "passed": true,
       "score": 1.0,
       "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+      "evidence_ids": [],
+      "name": "asked_detail_answered",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
      }
     ],
     "run_id": "<uuid-1>",
@@ -6399,6 +6561,15 @@
      "details": "No document evidence was cited.",
      "evidence_ids": [],
      "name": "document_evidence_support",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
+     "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+     "evidence_ids": [],
+     "name": "asked_detail_answered",
      "passed": true,
      "score": 1.0,
      "weight": 0.0
@@ -6846,6 +7017,15 @@
       "details": "No document evidence was cited.",
       "evidence_ids": [],
       "name": "document_evidence_support",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+      "evidence_ids": [],
+      "name": "asked_detail_answered",
       "passed": true,
       "score": 1.0,
       "weight": 0.0
@@ -7311,6 +7491,15 @@
      "passed": true,
      "score": 1.0,
      "weight": 0.0
+    },
+    {
+     "critical": true,
+     "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+     "evidence_ids": [],
+     "name": "asked_detail_answered",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
     }
    ],
    "run_id": "<uuid-1>",
@@ -7639,6 +7828,15 @@
       "passed": true,
       "score": 1.0,
       "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+      "evidence_ids": [],
+      "name": "asked_detail_answered",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
      }
     ],
     "run_id": "<uuid-1>",
@@ -7834,6 +8032,15 @@
      "details": "No document evidence was cited.",
      "evidence_ids": [],
      "name": "document_evidence_support",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
+     "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+     "evidence_ids": [],
+     "name": "asked_detail_answered",
      "passed": true,
      "score": 1.0,
      "weight": 0.0
@@ -8284,6 +8491,15 @@
       "details": "No document evidence was cited.",
       "evidence_ids": [],
       "name": "document_evidence_support",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+      "evidence_ids": [],
+      "name": "asked_detail_answered",
       "passed": true,
       "score": 1.0,
       "weight": 0.0
@@ -8749,6 +8965,15 @@
      "passed": true,
      "score": 1.0,
      "weight": 0.0
+    },
+    {
+     "critical": true,
+     "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+     "evidence_ids": [],
+     "name": "asked_detail_answered",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
     }
    ],
    "run_id": "<uuid-1>",
@@ -9070,6 +9295,15 @@
       "passed": true,
       "score": 1.0,
       "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+      "evidence_ids": [],
+      "name": "asked_detail_answered",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
      }
     ],
     "run_id": "<uuid-1>",
@@ -9311,6 +9545,15 @@
      "details": "Cited document evidence supports the answer's concrete terms.",
      "evidence_ids": [],
      "name": "document_evidence_support",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
+     "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+     "evidence_ids": [],
+     "name": "asked_detail_answered",
      "passed": true,
      "score": 1.0,
      "weight": 0.0
@@ -9692,6 +9935,15 @@
       "details": "Cited document evidence supports the answer's concrete terms.",
       "evidence_ids": [],
       "name": "document_evidence_support",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
+      "evidence_ids": [],
+      "name": "asked_detail_answered",
       "passed": true,
       "score": 1.0,
       "weight": 0.0

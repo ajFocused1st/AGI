@@ -36,7 +36,7 @@ class RequirementDefaultTests(unittest.TestCase):
     def test_product_codes_and_order_numbers_are_not_arithmetic(self) -> None:
         search = ["read_only_file_search"]
         self.check("Who supplies the 12-speed cassette 10-51T?", required=search, grounded=True)
-        self.check("What is the total cost of PO #BCS-2026-041?", required=search, grounded=True)
+        self.check("Who placed PO #BCS-2026-041?", required=search, grounded=True)
         self.check("Which site stocks the front hub 12x100?", required=search, grounded=True)
         self.check("What is the price of tube 700x28-35?", required=search, grounded=True)
         # Spaced or digit-only arithmetic is still arithmetic.
@@ -45,6 +45,9 @@ class RequirementDefaultTests(unittest.TestCase):
 
     def test_combining_document_quantities_needs_search_then_calculator(self) -> None:
         both = ["read_only_file_search", "calculator"]
+        # A total cost or value is quantities times prices (plus fees) from the documents.
+        self.check("What is the total cost of PO #BCS-2026-041?", required=both, grounded=True)
+        self.check("What is the total stock value of the 34T chainrings?", required=both, grounded=True)
         self.check("How many samples did Atlas and Beacon process combined?", required=both, grounded=True)
         self.check("By how many hours did the Beacon trial beat Atlas?", required=both, grounded=True)
         self.check("How many more samples did Atlas process than Beacon?", required=both, grounded=True)

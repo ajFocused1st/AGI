@@ -267,7 +267,7 @@ class TolerantRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("[O1]", " ".join(item.excerpt for item in record.evidence_bundle.items))
         self.assertNotIn("follow_up_call_unusable", [error.code for error in record.errors])
 
-    async def test_follow_up_call_naming_no_tool_is_recorded_as_an_error(self) -> None:
+    async def test_follow_up_call_naming_no_tool_is_run_when_its_arguments_fit_one_tool(self) -> None:
         requirements = self.search_required.model_copy(update={"task_subjects": ["Kestrel", "Osprey"]})
         record, _ = await self.run_case(
             [
@@ -278,7 +278,21 @@ class TolerantRuntimeTests(unittest.IsolatedAsyncioTestCase):
             requirements,
             RIVAL_GOAL,
         )
-        self.assertNotIn("Osprey litres per minute", self.queries(record))
+        # A bare "query" can only be a search: the call is recovered, not lost.
+        self.assertIn("Osprey litres per minute", self.queries(record))
+        self.assertNotIn("follow_up_call_unusable", [error.code for error in record.errors])
+
+    async def test_follow_up_call_whose_arguments_fit_no_tool_is_recorded_as_an_error(self) -> None:
+        requirements = self.search_required.model_copy(update={"task_subjects": ["Kestrel", "Osprey"]})
+        record, _ = await self.run_case(
+            [
+                plan({"tool_name": SEARCH, "arguments": {"query": "Kestrel flow rate"}}),
+                reply({"tool_calls": [{"tool_name": "null", "arguments": {"pump": "Osprey"}}]}),
+                reply({"answer": "Kestrel moves 40 litres per minute."}),
+            ],
+            requirements,
+            RIVAL_GOAL,
+        )
         lost = [error for error in record.errors if error.code == "follow_up_call_unusable"]
         self.assertEqual(len(lost), 1)
         self.assertEqual(lost[0].details, {"count": 1})

@@ -89,6 +89,7 @@ class RuleBasedEvaluator:
             citations=citations,
             expectations=expectations,
         )
+        asked_missing = missing_asked_contact(request.goal, answer)
         calculator_consistent, calculator_detail = self._calculator_consistency(
             goal=request.goal,
             answer=answer,
@@ -173,6 +174,19 @@ class RuleBasedEvaluator:
                 weight=0.0,
                 critical=True,
                 details=document_detail,
+            ),
+            RuleBasedCheck(
+                name="asked_detail_answered",
+                passed=asked_missing is None,
+                score=1.0 if asked_missing is None else 0.0,
+                weight=0.0,
+                critical=True,
+                details=(
+                    "The answer gives the kind of detail asked for, or says it is not stated."
+                    if asked_missing is None
+                    else f"The question asks for a {asked_missing}; the answer gives none and "
+                    "does not say it is missing (true but beside the point)."
+                ),
             ),
         ]
 
@@ -1064,6 +1078,44 @@ _HAS_TIME = re.compile(
 )
 
 
+_ASKS_STREET_ADDRESS = re.compile(
+    r"\b(?:street|mailing|postal|physical|shipping|delivery|office|home)?\s*address\b", re.IGNORECASE
+)
+_NOT_STREET_ADDRESS = re.compile(r"\b(e-?mail|ip|web|mac|memory|url)\s+address\b", re.IGNORECASE)
+_ASKS_PHONE = re.compile(r"\b(phone|telephone|fax)(\s+number)?\b|\bnumber to call\b", re.IGNORECASE)
+_ASKS_EMAIL = re.compile(r"\be-?mail(\s+address)?\b", re.IGNORECASE)
+_STREET = re.compile(
+    r"\b\d{1,6}\s+(?:[A-Za-z0-9.'-]+\s+){1,5}(street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|"
+    r"lane|ln|way|court|ct|place|pl|highway|hwy|parkway|pkwy|terrace|square|sq)\b"
+    r"|\bP\.?\s?O\.?\s+Box\s+\d+",
+    re.IGNORECASE,
+)
+_PHONE = re.compile(r"\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b|\+\d[\d\s-]{7,}")
+
+
+def missing_asked_contact(goal: str, answer: str) -> str | None:
+    """"street address", "phone number" or "email address" when the question asks for one
+    and the answer neither gives one, names it, nor says it is not stated.
+
+    "What is the street address of the depot?" answered "The depot is in the Portland
+    region and is operational" states true, cited facts and passes every support check,
+    yet answers nothing. Only these three kinds are checked: their values have a shape
+    that can be recognised, unlike a price or a name ("$34.50" answers "the unit price").
+    """
+
+    prose = _strip_rendered_citations(answer)
+    if contains_uncertainty_statement(prose):
+        return None
+    if _ASKS_EMAIL.search(goal):
+        return None if ("@" in prose or _ASKS_EMAIL.search(prose)) else "email address"
+    if _ASKS_PHONE.search(goal):
+        return None if (_PHONE.search(prose) or _ASKS_PHONE.search(prose)) else "phone number"
+    if _ASKS_STREET_ADDRESS.search(goal) and not _NOT_STREET_ADDRESS.search(goal):
+        mentions = re.search(r"\baddress", prose, re.IGNORECASE)
+        return None if (_STREET.search(prose) or mentions) else "street address"
+    return None
+
+
 def unanswered_parts(goal: str, answer: str) -> list[str]:
     """The parts of a two-part question the answer leaves out, by kind ("where", ...).
 
@@ -1076,6 +1128,9 @@ def unanswered_parts(goal: str, answer: str) -> list[str]:
     quotation) is ignored. A single-part question returns [].
     """
 
+    contact = missing_asked_contact(goal, answer)
+    if contact is not None:
+        return [contact]  # "the street address" part, asked for again with a note
     parts = [part for part in _PART_BREAK.split(goal) if _PART_TYPE.search(part)]
     if len(parts) < 2:
         return []

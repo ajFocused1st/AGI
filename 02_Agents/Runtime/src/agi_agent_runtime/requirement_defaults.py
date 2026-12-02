@@ -45,7 +45,9 @@ _IDENTIFIER = re.compile(r"(?<!\S)(?=\S*\d)(?=\S*[A-Za-z#])\S+")
 _DOCUMENT_ARITHMETIC = re.compile(
     r"\b(combined|altogether|in total|sum of|difference between|by how (many|much)|"
     r"how (many|much) (more|fewer|less)|average of)\b"
-    r"|\bhow (many|much)\b[^.?!]*\bacross (all|both|every)\b",
+    r"|\bhow (many|much)\b[^.?!]*\bacross (all|both|every)\b"
+    # "the total cost of the order", "total stock value": quantities times prices, plus fees.
+    r"|\btotal\s+(?:\w+\s+)?(cost|price|value|amount|spend|charge|bill|weight)s?\b",
     re.IGNORECASE,
 )
 # A word problem that carries its own numbers: "I had 4 ducks ... how many were left?"
