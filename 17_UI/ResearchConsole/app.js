@@ -639,6 +639,7 @@ function finishRun(payload, { animate }) {
   }
   map.nodes.grader.sub.textContent = payload.verdict || "no verdict";
   setVerdict(payload.verdict || "error", VERDICT_NOTE[payload.verdict] || "");
+  showConfidence(payload.confidence);
   $("#phase-text").textContent = payload.verdict ? `Done · ${payload.verdict}` : "Done";
   drawSeal(payload.checks);
   drawChecks(payload.checks);
@@ -659,9 +660,22 @@ function failRun(message) {
   addTimeline("tool bad", "Stopped", message);
 }
 
+function showConfidence(confidence) {
+  const box = $("#confidence");
+  if (!box) return;
+  box.hidden = !confidence;
+  if (!confidence) return;
+  box.className = `confidence ${confidence.level}`;
+  box.replaceChildren(
+    el("b", { text: `${confidence.level} confidence` }),
+    el("span", { text: ` · ${(confidence.reasons || []).join("; ")}` }),
+  );
+}
+
 function setVerdict(verdict, note) {
   const word = $("#verdict-word");
   word.className = `verdict-word ${verdict}`;
+  if (verdict === "thinking" || verdict === "error" || verdict === "taught") showConfidence(null);
   word.textContent = verdict === "thinking" ? "Thinking…" : verdict === "error" ? "Error"
     : verdict === "taught" ? "Remembered" : verdict || "Saved run";
   $("#verdict-note").textContent = note;

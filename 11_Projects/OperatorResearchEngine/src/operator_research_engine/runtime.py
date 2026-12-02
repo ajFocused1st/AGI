@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from pathlib import Path
 from datetime import UTC, datetime
 
 from agi_agent_runtime import AgentRuntime, resolve_follow_up
@@ -27,12 +28,15 @@ class OperatorResearchEngine:
         profile: AgentProfile,
         unreadable_files: tuple[SkippedFile, ...] = (),
         memory: FindingStore | None = None,
+        runtime_root: Path | None = None,
     ) -> None:
         self._runtime = runtime
         self._profile = profile
         # Verified findings: written after an answer passes grading, recalled by the
         # memory_recall tool. None when memory is switched off.
         self.memory = memory
+        # Where run logs are kept (each run's confidence is read from its log).
+        self.runtime_root = runtime_root
         # Documents in the approved folders that no search will see.
         self.unreadable_files = unreadable_files
 

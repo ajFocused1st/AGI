@@ -128,6 +128,7 @@ def run_payload(response: dict[str, Any], record: dict[str, Any] | None) -> dict
         "model": record.get("model_id"),
         "profile": (record.get("profile") or {}).get("id"),
         "answer_source": record.get("answer_source"),
+        "confidence": (record.get("metadata") or {}).get("confidence"),
         "duration_ms": record.get("duration_ms"),
         "tokens": usage.get("total_tokens"),
         "started_at": record.get("started_at"),

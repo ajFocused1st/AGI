@@ -256,6 +256,11 @@ button { font: inherit; color: inherit; }
 .seal .center { font: 700 11px var(--mono); fill: var(--ink-2); text-anchor: middle; dominant-baseline: middle; letter-spacing: .06em; }
 .verdict-word { font-family: var(--display); font-size: 22px; font-weight: 700; letter-spacing: -.01em; text-transform: capitalize; }
 .verdict-word.passed, .verdict-word.taught { color: var(--pass); }
+.confidence { margin-top: 6px; font-size: 12.5px; color: var(--ink-2); line-height: 1.4; }
+.confidence b { text-transform: capitalize; font-weight: 650; }
+.confidence.high b { color: var(--pass); }
+.confidence.medium b { color: var(--warn); }
+.confidence.low b { color: var(--fail); }
 .verdict-word.partial { color: var(--warn); }
 .verdict-word.failed, .verdict-word.error { color: var(--fail); }
 .answer { font-size: 15.5px; line-height: 1.65; overflow-wrap: anywhere; }

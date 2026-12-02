@@ -42,6 +42,9 @@ class PlanningSettings(BaseModel):
     # True: a calculation over several document facts ("the total cost of the order") is
     # composed from named blanks, each found, checked and computed separately.
     compose_calculations: bool = False
+    # True: an answer that fails its checks gets one more route (a wider reading of the best
+    # passages, a search for the question's key names) before passages are shown instead.
+    try_alternatives: bool = False
 
 
 class WebSettings(BaseModel):

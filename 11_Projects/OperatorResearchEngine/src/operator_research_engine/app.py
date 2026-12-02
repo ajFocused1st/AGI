@@ -134,7 +134,25 @@ async def _ask(
         print(f"\nrun_id: {response.run_id}")
         if response.evaluation is not None:
             print(f"evaluation: {response.evaluation.verdict.value}")
+        confidence = _confidence_of(engine, str(response.run_id))
+        if confidence:
+            print(f"confidence: {confidence['level']} ({'; '.join(confidence['reasons'])})")
     return 0 if response.status.value == "completed" else 1
+
+
+def _confidence_of(engine: object, run_id: str) -> dict | None:
+    """The confidence the runtime recorded for a run, read from its run log."""
+
+    import json  # noqa: PLC0415
+
+    root = getattr(engine, "runtime_root", None)
+    if root is None:
+        return None
+    try:
+        record = json.loads((root / "logs" / run_id / "run.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return (record.get("metadata") or {}).get("confidence")
 
 
 def main(argv: Sequence[str] | None = None) -> int:

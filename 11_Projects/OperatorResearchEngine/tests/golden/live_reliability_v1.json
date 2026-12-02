@@ -202,6 +202,12 @@
     "tool_attempts": 0,
     "total_tokens": 906
    },
+   "confidence": {
+    "level": "high",
+    "reasons": [
+     "passed every check"
+    ]
+   },
    "model_telemetry": []
   },
   "model_id": "golden-scripted",
@@ -698,6 +704,12 @@
     "tier": "standard",
     "tool_attempts": 0,
     "total_tokens": 911
+   },
+   "confidence": {
+    "level": "high",
+    "reasons": [
+     "passed every check"
+    ]
    },
    "model_telemetry": []
   },
@@ -1246,6 +1258,12 @@
     "tier": "standard",
     "tool_attempts": 2,
     "total_tokens": 1115
+   },
+   "confidence": {
+    "level": "high",
+    "reasons": [
+     "cites 1 document source(s)"
+    ]
    },
    "host_actions": [
     {
@@ -2020,6 +2038,12 @@
     "tier": "standard",
     "tool_attempts": 2,
     "total_tokens": 1104
+   },
+   "confidence": {
+    "level": "high",
+    "reasons": [
+     "cites 1 document source(s)"
+    ]
    },
    "host_actions": [
     {
@@ -2829,6 +2853,12 @@
     "tier": "standard",
     "tool_attempts": 2,
     "total_tokens": 1419
+   },
+   "confidence": {
+    "level": "high",
+    "reasons": [
+     "cites 1 document source(s)"
+    ]
    },
    "host_actions": [
     {
@@ -3738,6 +3768,12 @@
     "tier": "standard",
     "tool_attempts": 3,
     "total_tokens": 1930
+   },
+   "confidence": {
+    "level": "low",
+    "reasons": [
+     "no answer passed its checks; passages are shown instead"
+    ]
    },
    "host_actions": [
     {
@@ -4723,6 +4759,12 @@
     "tool_attempts": 3,
     "total_tokens": 1685
    },
+   "confidence": {
+    "level": "low",
+    "reasons": [
+     "nothing is cited for a question about the documents"
+    ]
+   },
    "host_actions": [
     {
      "action": "host_question_search",
@@ -5620,6 +5662,12 @@
     "tool_attempts": 2,
     "total_tokens": 1859
    },
+   "confidence": {
+    "level": "low",
+    "reasons": [
+     "nothing is cited for a question about the documents"
+    ]
+   },
    "follow_up_rounds": 1,
    "host_actions": [
     {
@@ -6361,6 +6409,12 @@
     "tool_attempts": 1,
     "total_tokens": 936
    },
+   "confidence": {
+    "level": "high",
+    "reasons": [
+     "passed every check"
+    ]
+   },
    "model_telemetry": []
   },
   "model_id": "golden-scripted",
@@ -7041,6 +7095,12 @@
     "tier": "standard",
     "tool_attempts": 2,
     "total_tokens": 1868
+   },
+   "confidence": {
+    "level": "low",
+    "reasons": [
+     "nothing is cited for a question about the documents"
+    ]
    },
    "host_actions": [
     {
@@ -7904,6 +7964,12 @@
     "tool_attempts": 0,
     "total_tokens": 1490
    },
+   "confidence": {
+    "level": "high",
+    "reasons": [
+     "passed every check"
+    ]
+   },
    "model_telemetry": []
   },
   "model_id": "golden-scripted",
@@ -8548,6 +8614,12 @@
     "tier": "standard",
     "tool_attempts": 2,
     "total_tokens": 1856
+   },
+   "confidence": {
+    "level": "low",
+    "reasons": [
+     "nothing is cited for a question about the documents"
+    ]
    },
    "host_actions": [
     {
@@ -9410,6 +9482,12 @@
     "tool_attempts": 1,
     "total_tokens": 1013
    },
+   "confidence": {
+    "level": "high",
+    "reasons": [
+     "its figure was computed by a tool"
+    ]
+   },
    "model_telemetry": []
   },
   "model_id": "golden-scripted",
@@ -10053,6 +10131,12 @@
     "tier": "standard",
     "tool_attempts": 2,
     "total_tokens": 1180
+   },
+   "confidence": {
+    "level": "high",
+    "reasons": [
+     "cites 1 document source(s)"
+    ]
    },
    "host_actions": [
     {

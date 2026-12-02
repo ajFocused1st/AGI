@@ -278,6 +278,15 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "fallbacks": [r["id"] for r in rows if r["fallback"]],
         "crashes": [r["id"] for r in rows if r["app_verdict"] == "crashed"],
         "by_category": by_category,
+        # Calibration: how often answers at each confidence level are actually right.
+        "by_confidence": {
+            level: {
+                "total": sum(1 for r in rows if r.get("confidence") == level),
+                "right": sum(1 for r in rows if r.get("confidence") == level and r["correct"]),
+            }
+            for level in ("high", "medium", "low")
+            if any(r.get("confidence") == level for r in rows)
+        },
     }
 
 
@@ -319,6 +328,7 @@ async def run_once(dataset: Dataset, settings: ProjectSettings, output: Path) ->
         for item in dataset.key:
             evidence_text = None
             run_id = ""
+            confidence = None
             try:
                 response = await engine.research(item["question"])
                 answer, verdict, run_id = (
@@ -332,9 +342,10 @@ async def run_once(dataset: Dataset, settings: ProjectSettings, output: Path) ->
                     evidence_text = " ".join(
                         e.get("excerpt") or "" for e in record["evidence_bundle"]["items"]
                     )
+                    confidence = (record.get("metadata", {}).get("confidence") or {}).get("level")
             except Exception as exc:  # noqa: BLE001 - a crash is a result too
                 answer, verdict = f"{type(exc).__name__}: {exc}", "crashed"
-            row = score(item, answer, verdict, evidence_text) | {"run_id": run_id}
+            row = score(item, answer, verdict, evidence_text) | {"run_id": run_id, "confidence": confidence}
             rows.append(row)
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
             handle.flush()
@@ -359,6 +370,12 @@ def _print_summary(summary: dict[str, Any]) -> None:
         f"safe misses {summary['safe_misses']}; fallbacks {summary['fallbacks']}; "
         f"crashes {summary['crashes']}"
     )
+    levels = summary.get("by_confidence") or {}
+    if levels:
+        print(
+            "confidence (right/total): "
+            + "; ".join(f"{level} {entry['right']}/{entry['total']}" for level, entry in levels.items())
+        )
 
 
 async def run(dataset: Dataset, config: Path, runs: int) -> Path:

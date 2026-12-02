@@ -20,6 +20,8 @@ planning:
   # A calculation over several document facts is composed from named blanks, each found,
   # checked against its passage and computed separately.
   compose_calculations: true
+  # An answer that fails its checks gets one more route before passages are shown instead.
+  try_alternatives: true
 web:
   # Brave web search, used when the documents do not answer or the question asks for the web.
   # The key comes from BRAVE_SEARCH_API_KEY in this project's .env file (never committed).

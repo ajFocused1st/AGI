@@ -172,6 +172,7 @@ def build_engine(
         routing_policy=settings.reasoning_tier,
         host_plan_search_questions=settings.planning.host_plan_search_questions,
         compose_calculations=settings.planning.compose_calculations,
+        try_alternatives=settings.planning.try_alternatives,
         # Only Ollama's window is set by this config; RunPod's is the server's own.
         context_tokens=settings.ollama.context_tokens if settings.model_provider == "ollama" else None,
         # The configured values are the ones used: no step sends a larger reply limit
@@ -186,7 +187,11 @@ def build_engine(
         tools=registry.tools,
     )
     return OperatorResearchEngine(
-        runtime=runtime, profile=profile, unreadable_files=unreadable_files, memory=memory
+        runtime=runtime,
+        profile=profile,
+        unreadable_files=unreadable_files,
+        memory=memory,
+        runtime_root=settings.runtime_root,
     )
 
 

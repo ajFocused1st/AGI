@@ -55,7 +55,15 @@ from agi_evaluation import (
     unverified_absence,
 )
 
-from agi_cognition import PlanError, expression_for, find_corrections, read_plan, verify_slot
+from agi_cognition import (
+    PlanError,
+    RunSignals,
+    assess,
+    expression_for,
+    find_corrections,
+    read_plan,
+    verify_slot,
+)
 
 from .drafts import AnswerDraft, CritiqueDraft, FollowUpDraft, PlanDraft, ToolCallDraft
 from .budgets import BudgetExceeded, BudgetGovernor
@@ -86,6 +94,7 @@ _ASKS_FOR_ROW_COUNT = re.compile(
     re.IGNORECASE,
 )
 CALCULATOR_TOOL = "calculator"
+READER_TOOL = "read_only_file_reader"
 _COMPOSITION_PLAN_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -266,6 +275,7 @@ class AgentRuntime:
         max_output_tokens: int | None = None,
         tool_call_limits: Mapping[str, int] | None = None,
         compose_calculations: bool = False,
+        try_alternatives: bool = False,
     ) -> None:
         self._model = model_adapter
         self._tools = tool_executor
@@ -287,6 +297,9 @@ class AgentRuntime:
         # When True, calculations over several document facts are composed from named
         # blanks (see _compose): two extra model calls on those questions only.
         self._compose_calculations = compose_calculations
+        # When True, an answer that failed its checks gets one more route (a wider reading,
+        # a key-term search) before the passages fallback (see _alternative_attempt).
+        self._try_alternatives = try_alternatives
         self._routing_policy = (
             routing_policy
             if isinstance(routing_policy, RoutingPolicy)
@@ -1171,6 +1184,12 @@ class AgentRuntime:
                 )
                 if retried is not None:
                     draft, result = retried
+        if not result.valid and state.evidence and self._try_alternatives and self._calls_left(state) >= 1:
+            # Before giving up: a different way to find the answer, kept only if it passes.
+            retried = await self._alternative_attempt(state, result)
+            if retried is not None:
+                draft, result = retried
+                state.response_requirement_results[-1] = result
         if not result.valid and state.evidence and _can_use_fallback_response(result):
             draft = _fallback_answer_draft(
                 goal=state.request.goal,
@@ -1487,6 +1506,97 @@ class AgentRuntime:
         )
         state.host_actions.append({"action": "host_correction_search", "tool_name": HOST_RETRIEVAL_TOOL})
         return bool(content(state.evidence) - before)
+
+    async def _alternative_attempt(
+        self, state: _RunState, failed: ResponseRequirementResult
+    ) -> tuple[AnswerDraft | None, Any] | None:
+        """Try another route to the answer after the usual one failed its checks.
+
+        Two retrieval alternatives, no model call to choose them: read a wider window of the
+        files behind the best passages (a snippet often stops just before the sentence that
+        answers), and search only the question's distinctive words (names, codes, quoted
+        terms), which a long question can drown out. If either adds evidence, the model
+        answers once more; the new answer is kept only if it passes its checks.
+        """
+
+        allowed = self._allowed_capabilities(state)
+        limits = [state.profile.max_tool_calls, self._routing_policy.budget.max_tool_calls]
+        if state.requirements.maximum_tool_calls is not None:
+            limits.append(state.requirements.maximum_tool_calls)
+        slots = min(limits) - state.governor.ledger.tool_attempts
+        if slots <= 0 or not self._routing_policy.allow_retrieval:
+            return None
+        drafts: list[ToolCallDraft] = []
+        strategies: list[str] = []
+        if READER_TOOL in allowed:
+            cited = {citation.evidence_id for citation in state.citations}
+            ranked = sorted(state.evidence, key=lambda item: item.evidence_id not in cited)
+            files: set[str] = set()
+            for item in ranked:
+                if item.metadata.get("source_type", "document") != "document" or len(files) >= 2:
+                    continue
+                label, separator, _ = item.source_id.partition(":")
+                path = str(item.metadata.get("relative_path") or "")
+                if not separator or not path or path in files:
+                    continue
+                try:
+                    start = int(item.metadata.get("line_start", 1))
+                    end = int(item.metadata.get("line_end", start))
+                except (TypeError, ValueError):
+                    continue
+                files.add(path)
+                drafts.append(
+                    ToolCallDraft(
+                        tool_name=READER_TOOL,
+                        arguments={
+                            "root_label": label,
+                            "relative_path": path,
+                            "line_start": max(1, start - 12),
+                            "line_end": end + 24,
+                        },
+                        purpose="alternative_read_around",
+                    )
+                )
+            if drafts:
+                strategies.append("read_around")
+        distinctive = _distinctive_terms(state.request.goal)
+        searched = {
+            " ".join(str(request.arguments.get("query", "")).split()).casefold()
+            for request in state.tool_requests
+            if request.tool_name == HOST_RETRIEVAL_TOOL
+        }
+        if distinctive and HOST_RETRIEVAL_TOOL in allowed and distinctive.casefold() not in searched:
+            drafts.append(
+                ToolCallDraft(
+                    tool_name=HOST_RETRIEVAL_TOOL, arguments={"query": distinctive}, purpose="alternative_key_terms"
+                )
+            )
+            strategies.append("key_terms")
+        drafts = drafts[:slots]
+        if not drafts:
+            return None
+
+        def content(items: list[EvidenceReference]) -> set[tuple[str, str | None, str | None]]:
+            return {(item.source_id, item.locator, item.excerpt) for item in items}
+
+        before = content(state.evidence)
+        await self._dispatch(state, drafts)
+        grew = bool(content(state.evidence) - before)
+        state.host_actions.append(
+            {"action": "alternative_attempt", "strategies": strategies, "new_evidence": grew}
+        )
+        if not grew or self._calls_left(state) < 1:
+            return None
+        problems = "; ".join(message[:160] for message in failed.validation_messages[:3])
+        note = (
+            f"Your earlier answer failed its checks ({problems or 'unsupported or uncited'}). More of "
+            "the source text is now in the evidence: a wider reading around the best passages and a "
+            "search for the question's key names. Answer only from the evidence and cite the passages "
+            "for every statement; if the evidence still does not state the answer, say so plainly."
+        )
+        retried = await self._reask(state, "answer_alternative", note)
+        state.host_actions[-1]["kept"] = retried is not None
+        return retried
 
     async def _named_code_search(self, state: _RunState) -> bool:
         """Search for the item codes an unsure answer names; True if new evidence came back.
@@ -2058,6 +2168,8 @@ class AgentRuntime:
             extra["host_actions"] = state.host_actions
         if state.follow_up_rounds:
             extra["follow_up_rounds"] = state.follow_up_rounds
+        if state.evaluation is not None and state.answer_text:
+            extra["confidence"] = _confidence(state).as_dict()
         if extra:
             record = record.model_copy(update={"metadata": {**record.metadata, **extra}})
         return record
@@ -3083,6 +3195,68 @@ def _executable_tool_calls(
             )
         )
     return executable
+
+
+_GENERIC_CAPITALS = frozenset(
+    "what which who whom whose when where why how is are was were the a an in of for on at "
+    "to and or does do did i we you our my its their".split()
+)
+
+
+def _distinctive_terms(goal: str) -> str:
+    """The question's names, codes and quoted terms ("Red Tag Review", "BRK-104"), or ""."""
+
+    quoted = re.findall(r"[\"“”']([^\"“”']{3,60})[\"“”']", goal)
+    capitalised = [
+        phrase
+        for phrase in re.findall(r"\b[A-Z][\w-]*(?:\s+[A-Z][\w-]*)*", goal)
+        if phrase.split()[0].casefold() not in _GENERIC_CAPITALS or len(phrase.split()) > 1
+    ]
+    codes = _ITEM_CODE.findall(goal)
+    capitalised = [phrase for phrase in capitalised if not any(phrase in text for text in quoted)]
+    terms = list(dict.fromkeys([*quoted, *codes, *capitalised]))
+    if sum(len(term.split()) for term in terms) < 3:
+        # Few names: add the question's content words, without its question words, so the
+        # search ranks by what is asked about rather than by how the question is phrased.
+        taken = " ".join(terms).casefold()
+        terms += [
+            word
+            for word in dict.fromkeys(re.findall(r"[A-Za-z][\w-]{3,}", goal))
+            if word.casefold() not in _BRIDGE_STOPWORDS
+            and word.casefold() not in _GENERIC_CAPITALS
+            and word.casefold() not in {"many", "much", "does", "about", "there", "were", "with"}
+            and word.casefold() not in taken
+        ][:8]
+    return " ".join(terms)[:200]
+
+
+def _confidence(state: _RunState) -> Any:
+    """How far the answer can be trusted, from what this run did (see agi_cognition.confidence)."""
+
+    by_id = {item.evidence_id: item for item in state.evidence}
+    cited = [by_id[c.evidence_id] for c in state.citations if c.evidence_id in by_id]
+    documents = {i.source_id for i in cited if i.metadata.get("source_type", "document") in {"document", "taught"}}
+    web = {i.source_id for i in cited if i.metadata.get("source_type") == "web"}
+    computed = any(i.metadata.get("retrieval_tool") in _COMPUTING_TOOLS for i in cited)
+    actions = state.host_actions
+    repaired = state.answer_source == AnswerSource.MODEL_CORRECTION or any(
+        action.get("action") == "alternative_attempt" and action.get("kept") for action in actions
+    )
+    return assess(
+        RunSignals(
+            verdict=state.evaluation.verdict.value,
+            answer_source=state.answer_source.value if state.answer_source is not None else "model",
+            grounded=state.requirements.requires_grounding,
+            cited_document_sources=len(documents),
+            cited_web_sources=len(web),
+            cited_computed=computed,
+            states_absence=contains_uncertainty_statement(state.answer_text),
+            repaired=repaired,
+            composed=any(action.get("action") == "composed" for action in actions),
+            corrections_seen=bool(_corrections_in(state.evidence)),
+            failed_checks=tuple(c.name for c in state.evaluation.rule_based_checks if not c.passed),
+        )
+    )
 
 
 def _computed_values(state: _RunState) -> list[Any]:

@@ -40,6 +40,23 @@ named blanks:
 Any failure leaves the run on its usual path. Switched on by `planning.compose_calculations` in
 the project config.
 
+### Alternative routes (runtime, `try_alternatives`)
+
+When an answer fails its checks and its repair fails too, the runtime tries one more route
+before showing passages instead: a wider reading of the files behind the best passages (a
+snippet often stops just before the answer) and a search for the question's distinctive
+words. The model answers once more; that answer is kept only if it passes its checks.
+Switched on by `planning.try_alternatives`.
+
+### Confidence (`confidence.py`)
+
+`assess` turns what a run did into high / medium / low with reasons. Low: failed checks,
+passages shown instead of an answer, or nothing cited. Medium: partly verified, a later
+attempt rather than the first, web snippets only, or a claim that something is absent.
+High: a direct pass with cited documents or a tool-computed figure. The runtime records it in
+each run log (`metadata.confidence`); the console and command line show it; the answer-key
+runner reports how often each level is right (calibration).
+
 ### Measured on `10_Benchmarks/Datasets/reasoning_v1`
 
 13 questions on corrections asked plainly, composition, what-if and why/what-not; see that
