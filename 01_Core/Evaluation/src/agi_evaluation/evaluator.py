@@ -90,6 +90,7 @@ class RuleBasedEvaluator:
             expectations=expectations,
         )
         calculator_consistent, calculator_detail = self._calculator_consistency(
+            goal=request.goal,
             answer=answer,
             evidence=evidence,
             citations=citations,
@@ -280,6 +281,7 @@ class RuleBasedEvaluator:
     @staticmethod
     def _calculator_consistency(
         *,
+        goal: str = "",
         answer: str,
         evidence: Sequence[EvidenceReference],
         citations: Sequence[Citation],
@@ -316,6 +318,46 @@ class RuleBasedEvaluator:
                 False,
                 "Cited calculator evidence result is absent from the answer: "
                 + ", ".join(missing_values),
+            )
+        # The result appearing somewhere is not enough: "4 - 2 - 1 = 1" with the answer
+        # "the 1 that drowned ... leaves 0 ducks" contains 1 as an operand but states 0.
+        # Every number the answer states must come from the question, a calculation or a
+        # source; one that none of them gives is the model's own arithmetic.
+        # Dates are checked elsewhere; here they would only split into stray parts.
+        answer_text = _ISO_DATE.sub(" ", canonical_dates(_strip_rendered_citations(answer)))
+        stated = _unsigned(_numbers_in_text(answer_text) | _all_word_numbers(answer_text))
+        allowed = _numbers_in_text(goal) | _all_word_numbers(goal)
+        for text in [goal, *(item.excerpt or "" for item in evidence)]:
+            dated = canonical_dates(text)
+            allowed |= _numbers_in_text(text) | _all_word_numbers(text)
+            allowed |= {Decimal(part) for date in _ISO_DATE.findall(dated) for part in date.split("-")}
+        for item in evidence:
+            value = _decimal_or_none(item.metadata.get("value"))
+            if value is not None:
+                allowed.add(value)
+        # One more step on checked values is accepted: two tool results combined ("477 + 383
+        # = 860" from two table totals), or a tool result and a number from a source ("54 -
+        # 32 = 22", the 32 from a document). The calculator's own operands do not count, so
+        # "4 - 2 - 1 = 1" cannot be turned into "4 - 2 = 2 ducks".
+        computed = {
+            value
+            for item in evidence
+            if _computed_by_host(item)
+            and (value := _decimal_or_none(item.metadata.get("value"))) is not None
+        }
+        sourced: set[Decimal] = set()
+        for item in cited_evidence:  # only what the answer cites, not every passage found
+            if not _computed_by_host(item):
+                sourced |= _numbers_in_text(item.excerpt or "") | _all_word_numbers(item.excerpt or "")
+        unexplained = sorted(
+            number for number in stated - _unsigned(allowed) if not _one_step(number, computed, sourced)
+        )
+        if unexplained:
+            return (
+                False,
+                "The answer states "
+                + ", ".join(_plain_number(number) for number in unexplained)
+                + ", which neither the question, a calculation nor a source gives.",
             )
         return True, "Cited calculator evidence matches numeric answer text."
 
@@ -907,6 +949,40 @@ def _word_numbers(text: str) -> set[str]:
         else:
             values.add(str(_UNITS.index(single.casefold())))
     return {value for value in values if len(value) >= 2}
+
+
+def _all_word_numbers(text: str) -> set[Decimal]:
+    """Every number written as a word, single digits included ("zero", "one")."""
+
+    values: set[Decimal] = set()
+    for tens, unit, single in _NUMBER_WORD.findall(text):
+        if tens:
+            values.add(Decimal(_TENS[tens.casefold()] + (_UNITS.index(unit.casefold()) if unit else 0)))
+        else:
+            values.add(Decimal(_UNITS.index(single.casefold())))
+    return values
+
+
+def _one_step(target: Decimal, computed: set[Decimal], sourced: set[Decimal]) -> bool:
+    """Whether target is a tool result combined with another tool result or a sourced number."""
+
+    if len(computed) >= 2 and _recomputed(_plain_number(target), [_plain_number(v) for v in computed]):
+        return True
+    for first in computed:
+        for second in sourced:
+            if _recomputed(_plain_number(target), [_plain_number(first), _plain_number(second)]):
+                return True
+    return False
+
+
+def _unsigned(numbers: set[Decimal]) -> set[Decimal]:
+    """Absolute values: "2026-03-03" reads as 2026, -3, -3, and "4 - 2" as 4, -2."""
+
+    return {abs(number).normalize() for number in numbers}
+
+
+def _plain_number(value: Decimal) -> str:
+    return format(value.normalize(), "f")
 
 
 _ASKS_FOR_TOTAL = re.compile(r"\b(total|combined|altogether|in all|overall|sum)\b", re.IGNORECASE)
