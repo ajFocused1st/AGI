@@ -129,6 +129,16 @@ class TableCalculateTests(unittest.TestCase):
         with self.assertRaisesRegex(ToolInputError, "needs a column"):
             self._run(operation="sum")
 
+    def test_text_files_are_refused_before_dispatch(self) -> None:
+        notes = TableCalculateInput.model_validate(
+            {"root_label": "documents1", "relative_path": "notes.txt", "operation": "count"}
+        )
+        self.assertTrue(any("only on spreadsheets" in reason for reason in self.tool.preflight(notes)))
+        sheet = TableCalculateInput.model_validate(
+            {"root_label": "documents1", "relative_path": "stock.xlsx", "operation": "count"}
+        )
+        self.assertEqual(self.tool.preflight(sheet), [])
+
     def test_a_file_without_table_rows_is_refused(self) -> None:
         with self.assertRaisesRegex(ToolInputError, "no spreadsheet rows"):
             self._run(operation="count", relative_path="notes.txt")

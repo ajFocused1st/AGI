@@ -23,6 +23,7 @@ from agi_contracts import (
     ToolRequest,
     ToolResult,
 )
+from agi_cognition import superseded_values
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
@@ -90,6 +91,7 @@ class RuleBasedEvaluator:
             expectations=expectations,
         )
         asked_missing = missing_asked_contact(request.goal, answer)
+        retired = superseded_reported(request.goal, answer, evidence)
         calculator_consistent, calculator_detail = self._calculator_consistency(
             goal=request.goal,
             answer=answer,
@@ -174,6 +176,20 @@ class RuleBasedEvaluator:
                 weight=0.0,
                 critical=True,
                 details=document_detail,
+            ),
+            RuleBasedCheck(
+                name="current_figure_reported",
+                passed=not retired,
+                score=0.0 if retired else 1.0,
+                weight=0.0,
+                critical=True,
+                details=(
+                    "No figure the sources mark as superseded is reported as current."
+                    if not retired
+                    else "The answer reports "
+                    + ", ".join(retired)
+                    + " as current, but a retrieved passage says it was withdrawn or replaced."
+                ),
             ),
             RuleBasedCheck(
                 name="asked_detail_answered",
@@ -352,6 +368,11 @@ class RuleBasedEvaluator:
             value = _decimal_or_none(item.metadata.get("value"))
             if value is not None:
                 allowed.add(value)
+            if _computed_by_host(item):
+                # The working of a calculation the tool ran: "(60 * 56) + (100 * 6.5) + 195"
+                # passes through 3360, 650 and 4010 on the way to 4205.
+                expression = str(item.metadata.get("expression") or (item.excerpt or "").split("=")[0])
+                allowed |= _intermediate_results(expression)
         # One more step on checked values is accepted: two tool results combined ("477 + 383
         # = 860" from two table totals), or a tool result and a number from a source ("54 -
         # 32 = 22", the 32 from a document). The calculator's own operands do not count, so
@@ -994,6 +1015,48 @@ def _one_step(target: Decimal, computed: set[Decimal], sourced: set[Decimal]) ->
     return False
 
 
+def _intermediate_results(expression: str) -> set[Decimal]:
+    """Every sub-result of an arithmetic expression (only numbers and + - * / ( ))."""
+
+    import ast  # noqa: PLC0415 - only needed here
+
+    try:
+        tree = ast.parse(expression.strip(), mode="eval")
+    except (SyntaxError, ValueError):
+        return set()
+    results: set[Decimal] = set()
+
+    def value(node: ast.AST) -> Decimal | None:
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+            return Decimal(str(node.value))
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            inner = value(node.operand)
+            return None if inner is None else -inner
+        if isinstance(node, ast.BinOp):
+            left, right = value(node.left), value(node.right)
+            if left is None or right is None:
+                return None
+            try:
+                if isinstance(node.op, ast.Add):
+                    result = left + right
+                elif isinstance(node.op, ast.Sub):
+                    result = left - right
+                elif isinstance(node.op, ast.Mult):
+                    result = left * right
+                elif isinstance(node.op, ast.Div) and right != 0:
+                    result = left / right
+                else:
+                    return None
+            except (ArithmeticError, ValueError):
+                return None
+            results.add(result.normalize())
+            return result
+        return None
+
+    value(tree.body)
+    return results
+
+
 def _unsigned(numbers: set[Decimal]) -> set[Decimal]:
     """Absolute values: "2026-03-03" reads as 2026, -3, -3, and "4 - 2" as 4, -2."""
 
@@ -1007,12 +1070,14 @@ def _plain_number(value: Decimal) -> str:
 _ASKS_FOR_TOTAL = re.compile(r"\b(total|combined|altogether|in all|overall|sum)\b", re.IGNORECASE)
 
 
-def unfinished_total(goal: str, answer: str) -> list[str] | None:
+def unfinished_total(goal: str, answer: str, computed: Sequence[object] = ()) -> list[str] | None:
     """The parts an answer lists when the question asked for their total, if it stops there.
 
     "What is the total tray capacity when all crates are full?" answered "twelve crates,
     each holding eighteen trays" is correct about the parts but never gives 216. An answer
-    whose numbers include one the others add or multiply up to has finished the sum.
+    whose numbers include one the others add or multiply up to has finished the sum, and so
+    has one that states a result a tool computed in the run (``computed``): "60 * 56 + 100 *
+    6.5 + 195 = 4205" is a total even though 4205 is not a plain sum of the listed figures.
     """
 
     if not _ASKS_FOR_TOTAL.search(goal):
@@ -1028,6 +1093,13 @@ def unfinished_total(goal: str, answer: str) -> list[str] | None:
     )
     numbers = [n for n in numbers if n not in given]
     if len(numbers) < 2:
+        return None
+    tool_results = {
+        _canonical_number(Decimal(str(value)))
+        for value in computed
+        if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
+    }
+    if tool_results & set(numbers):
         return None
     for index, number in enumerate(numbers):
         if _recomputed(number, numbers[:index] + numbers[index + 1 :]):
@@ -1091,6 +1163,46 @@ _STREET = re.compile(
     re.IGNORECASE,
 )
 _PHONE = re.compile(r"\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b|\+\d[\d\s-]{7,}")
+
+
+# The question itself is about the change or a hypothetical: the old figure is part of it.
+_ASKS_ABOUT_CHANGE = re.compile(
+    r"\b(if|had|would|originally|original|preliminary|provisional|earlier|previous|before|first "
+    r"quote|initial|superseded|withdrawn|change[ds]?|drop(?:ped)?|reduc\w+|increas\w+|"
+    r"lower(?:ed)?|rais\w+|difference|by how (?:much|many)|history)\b",
+    re.IGNORECASE,
+)
+# Words that present a figure as the old one: "the earlier figure of 94", "first quoted at $240".
+_MARKS_AS_OLD = re.compile(
+    r"\b(earlier|preliminary|provisional|original(?:ly)?|previous(?:ly)?|prior|initial(?:ly)?|"
+    r"first|superseded|withdrawn|replac\w+|correct\w+|revis\w+|instead of|was|were|had been|"
+    r"before|old|from)\b",
+    re.IGNORECASE,
+)
+
+
+def superseded_reported(goal: str, answer: str, evidence: Sequence[EvidenceReference]) -> list[str]:
+    """Figures the answer reports as current that a retrieved passage says were replaced.
+
+    Only figures a passage itself retires ("94 ... is withdrawn and replaced by 89") count,
+    and a sentence that marks the figure as the old one ("the earlier figure of 94") is
+    fine. Questions about the change or a hypothetical are not judged this way.
+    """
+
+    if _ASKS_ABOUT_CHANGE.search(goal):
+        return []
+    retired = superseded_values(item.excerpt or "" for item in evidence)
+    if not retired:
+        return []
+    reported: list[str] = []
+    prose = _strip_rendered_citations(answer)
+    for sentence in re.split(r"(?<=[.!?])\s+", prose):
+        for value in _numbers_in_text(sentence):
+            if value.normalize() in retired and not _MARKS_AS_OLD.search(sentence):
+                text = format(value.normalize(), "f")
+                if text not in reported:
+                    reported.append(text)
+    return reported
 
 
 def missing_asked_contact(goal: str, answer: str) -> str | None:

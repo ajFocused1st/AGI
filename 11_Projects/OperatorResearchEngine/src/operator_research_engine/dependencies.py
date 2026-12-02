@@ -171,6 +171,7 @@ def build_engine(
         enable_model_critique=routing_policy.allow_critique,
         routing_policy=settings.reasoning_tier,
         host_plan_search_questions=settings.planning.host_plan_search_questions,
+        compose_calculations=settings.planning.compose_calculations,
         # Only Ollama's window is set by this config; RunPod's is the server's own.
         context_tokens=settings.ollama.context_tokens if settings.model_provider == "ollama" else None,
         # The configured values are the ones used: no step sends a larger reply limit

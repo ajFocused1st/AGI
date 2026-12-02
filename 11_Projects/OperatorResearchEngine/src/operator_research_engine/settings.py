@@ -39,6 +39,9 @@ class PlanningSettings(BaseModel):
     # True: a question needing only a document search skips the model's planning call
     # (the host plans "search the question, then answer"), saving one model call.
     host_plan_search_questions: bool = False
+    # True: a calculation over several document facts ("the total cost of the order") is
+    # composed from named blanks, each found, checked and computed separately.
+    compose_calculations: bool = False
 
 
 class WebSettings(BaseModel):

@@ -102,6 +102,15 @@
     },
     {
      "critical": true,
+     "details": "No figure the sources mark as superseded is reported as current.",
+     "evidence_ids": [],
+     "name": "current_figure_reported",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
      "evidence_ids": [],
      "name": "asked_detail_answered",
@@ -178,20 +187,20 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 257,
+      "input_tokens": 307,
       "kind": "model_usage",
       "output_tokens": 17,
       "phase": "answer",
       "reason": null,
-      "total_tokens": 274
+      "total_tokens": 324
      }
     ],
-    "input_tokens": 806,
+    "input_tokens": 856,
     "model_attempts": 2,
     "output_tokens": 50,
     "tier": "standard",
     "tool_attempts": 0,
-    "total_tokens": 856
+    "total_tokens": 906
    },
    "model_telemetry": []
   },
@@ -397,6 +406,15 @@
      },
      {
       "critical": true,
+      "details": "No figure the sources mark as superseded is reported as current.",
+      "evidence_ids": [],
+      "name": "current_figure_reported",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
       "details": "The answer gives the kind of detail asked for, or says it is not stated.",
       "evidence_ids": [],
       "name": "asked_detail_answered",
@@ -581,6 +599,15 @@
     },
     {
      "critical": true,
+     "details": "No figure the sources mark as superseded is reported as current.",
+     "evidence_ids": [],
+     "name": "current_figure_reported",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
      "evidence_ids": [],
      "name": "asked_detail_answered",
@@ -657,20 +684,20 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 259,
+      "input_tokens": 309,
       "kind": "model_usage",
       "output_tokens": 18,
       "phase": "answer",
       "reason": null,
-      "total_tokens": 277
+      "total_tokens": 327
      }
     ],
-    "input_tokens": 810,
+    "input_tokens": 860,
     "model_attempts": 2,
     "output_tokens": 51,
     "tier": "standard",
     "tool_attempts": 0,
-    "total_tokens": 861
+    "total_tokens": 911
    },
    "model_telemetry": []
   },
@@ -876,6 +903,15 @@
      },
      {
       "critical": true,
+      "details": "No figure the sources mark as superseded is reported as current.",
+      "evidence_ids": [],
+      "name": "current_figure_reported",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
       "details": "The answer gives the kind of detail asked for, or says it is not stated.",
       "evidence_ids": [],
       "name": "asked_detail_answered",
@@ -1060,6 +1096,15 @@
     },
     {
      "critical": true,
+     "details": "No figure the sources mark as superseded is reported as current.",
+     "evidence_ids": [],
+     "name": "current_figure_reported",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
      "evidence_ids": [],
      "name": "asked_detail_answered",
@@ -1187,20 +1232,20 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 413,
+      "input_tokens": 463,
       "kind": "model_usage",
       "output_tokens": 31,
       "phase": "answer",
       "reason": null,
-      "total_tokens": 444
+      "total_tokens": 494
      }
     ],
-    "input_tokens": 997,
+    "input_tokens": 1047,
     "model_attempts": 2,
     "output_tokens": 68,
     "tier": "standard",
     "tool_attempts": 2,
-    "total_tokens": 1065
+    "total_tokens": 1115
    },
    "host_actions": [
     {
@@ -1428,6 +1473,15 @@
       "details": "Cited document evidence supports the answer's concrete terms.",
       "evidence_ids": [],
       "name": "document_evidence_support",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "No figure the sources mark as superseded is reported as current.",
+      "evidence_ids": [],
+      "name": "current_figure_reported",
       "passed": true,
       "score": 1.0,
       "weight": 0.0
@@ -1816,6 +1870,15 @@
     },
     {
      "critical": true,
+     "details": "No figure the sources mark as superseded is reported as current.",
+     "evidence_ids": [],
+     "name": "current_figure_reported",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
      "evidence_ids": [],
      "name": "asked_detail_answered",
@@ -1943,20 +2006,20 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 407,
+      "input_tokens": 457,
       "kind": "model_usage",
       "output_tokens": 31,
       "phase": "answer",
       "reason": null,
-      "total_tokens": 438
+      "total_tokens": 488
      }
     ],
-    "input_tokens": 986,
+    "input_tokens": 1036,
     "model_attempts": 2,
     "output_tokens": 68,
     "tier": "standard",
     "tool_attempts": 2,
-    "total_tokens": 1054
+    "total_tokens": 1104
    },
    "host_actions": [
     {
@@ -2184,6 +2247,15 @@
       "details": "Cited document evidence supports the answer's concrete terms.",
       "evidence_ids": [],
       "name": "document_evidence_support",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "No figure the sources mark as superseded is reported as current.",
+      "evidence_ids": [],
+      "name": "current_figure_reported",
       "passed": true,
       "score": 1.0,
       "weight": 0.0
@@ -2572,6 +2644,15 @@
     },
     {
      "critical": true,
+     "details": "No figure the sources mark as superseded is reported as current.",
+     "evidence_ids": [],
+     "name": "current_figure_reported",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
      "evidence_ids": [],
      "name": "asked_detail_answered",
@@ -2734,20 +2815,20 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 464,
+      "input_tokens": 514,
       "kind": "model_usage",
       "output_tokens": 30,
       "phase": "answer",
       "reason": null,
-      "total_tokens": 494
+      "total_tokens": 544
      }
     ],
-    "input_tokens": 1283,
+    "input_tokens": 1333,
     "model_attempts": 3,
     "output_tokens": 86,
     "tier": "standard",
     "tool_attempts": 2,
-    "total_tokens": 1369
+    "total_tokens": 1419
    },
    "host_actions": [
     {
@@ -2975,6 +3056,15 @@
       "details": "Cited document evidence supports the answer's concrete terms.",
       "evidence_ids": [],
       "name": "document_evidence_support",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "No figure the sources mark as superseded is reported as current.",
+      "evidence_ids": [],
+      "name": "current_figure_reported",
       "passed": true,
       "score": 1.0,
       "weight": 0.0
@@ -3420,6 +3510,15 @@
     },
     {
      "critical": true,
+     "details": "No figure the sources mark as superseded is reported as current.",
+     "evidence_ids": [],
+     "name": "current_figure_reported",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
      "evidence_ids": [],
      "name": "asked_detail_answered",
@@ -3597,12 +3696,12 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 532,
+      "input_tokens": 582,
       "kind": "model_usage",
       "output_tokens": 14,
       "phase": "answer",
       "reason": null,
-      "total_tokens": 546
+      "total_tokens": 596
      },
      {
       "accepted": true,
@@ -3625,20 +3724,20 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 608,
+      "input_tokens": 658,
       "kind": "model_usage",
       "output_tokens": 11,
       "phase": "answer_correction",
       "reason": null,
-      "total_tokens": 619
+      "total_tokens": 669
      }
     ],
-    "input_tokens": 1730,
+    "input_tokens": 1830,
     "model_attempts": 3,
     "output_tokens": 100,
     "tier": "standard",
     "tool_attempts": 3,
-    "total_tokens": 1830
+    "total_tokens": 1930
    },
    "host_actions": [
     {
@@ -3899,6 +3998,15 @@
       "details": "Cited document evidence supports the answer's concrete terms.",
       "evidence_ids": [],
       "name": "document_evidence_support",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "No figure the sources mark as superseded is reported as current.",
+      "evidence_ids": [],
+      "name": "current_figure_reported",
       "passed": true,
       "score": 1.0,
       "weight": 0.0
@@ -4427,6 +4535,15 @@
     },
     {
      "critical": true,
+     "details": "No figure the sources mark as superseded is reported as current.",
+     "evidence_ids": [],
+     "name": "current_figure_reported",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
      "evidence_ids": [],
      "name": "asked_detail_answered",
@@ -4536,6 +4653,15 @@
      {
       "accepted": true,
       "input_tokens": null,
+      "kind": "tool_call",
+      "output_tokens": null,
+      "phase": "read_only_file_search",
+      "reason": null,
+      "total_tokens": null
+     },
+     {
+      "accepted": true,
+      "input_tokens": null,
       "kind": "output_budget",
       "output_tokens": null,
       "phase": "answer",
@@ -4554,12 +4680,12 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 408,
+      "input_tokens": 475,
       "kind": "model_usage",
       "output_tokens": 15,
       "phase": "answer",
       "reason": null,
-      "total_tokens": 423
+      "total_tokens": 490
      },
      {
       "accepted": true,
@@ -4582,24 +4708,28 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 487,
+      "input_tokens": 554,
       "kind": "model_usage",
       "output_tokens": 22,
       "phase": "answer_correction",
       "reason": null,
-      "total_tokens": 509
+      "total_tokens": 576
      }
     ],
-    "input_tokens": 1476,
+    "input_tokens": 1610,
     "model_attempts": 3,
     "output_tokens": 75,
     "tier": "standard",
-    "tool_attempts": 2,
-    "total_tokens": 1551
+    "tool_attempts": 3,
+    "total_tokens": 1685
    },
    "host_actions": [
     {
      "action": "host_question_search",
+     "tool_name": "read_only_file_search"
+    },
+    {
+     "action": "host_correction_search",
      "tool_name": "read_only_file_search"
     }
    ],
@@ -4632,17 +4762,28 @@
     "reason": "required permissions are granted",
     "request_id": "<uuid-6>",
     "tool_name": "read_only_file_search"
+   },
+   {
+    "allowed": true,
+    "decided_at": "<timestamp>",
+    "human_approval_required": false,
+    "permissions_checked": [
+     "filesystem.search.readonly"
+    ],
+    "reason": "required permissions are granted",
+    "request_id": "<uuid-7>",
+    "tool_name": "read_only_file_search"
    }
   ],
   "plan": {
    "created_at": "<timestamp>",
    "goal": "What approved budget is listed for Project Atlas in the local benchmark documents?",
-   "plan_id": "<uuid-7>",
+   "plan_id": "<uuid-8>",
    "steps": [
     {
      "description": "Search budget",
      "status": "completed",
-     "step_id": "<uuid-8>",
+     "step_id": "<uuid-9>",
      "success_criteria": null,
      "tool_arguments": {},
      "tool_name": null
@@ -4718,7 +4859,7 @@
    "created_at": "<timestamp>",
    "goal": "What approved budget is listed for Project Atlas in the local benchmark documents?",
    "metadata": {},
-   "request_id": "<uuid-9>"
+   "request_id": "<uuid-10>"
   },
   "response": {
    "answer": "The approved budget for Atlas cannot be determined from the evidence.",
@@ -4822,6 +4963,15 @@
      },
      {
       "critical": true,
+      "details": "No figure the sources mark as superseded is reported as current.",
+      "evidence_ids": [],
+      "name": "current_figure_reported",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
       "details": "The answer gives the kind of detail asked for, or says it is not stated.",
       "evidence_ids": [],
       "name": "asked_detail_answered",
@@ -4878,7 +5028,7 @@
      "source_path": "atlas.md"
     }
    ],
-   "request_id": "<uuid-9>",
+   "request_id": "<uuid-10>",
    "run_id": "<uuid-1>",
    "status": "completed"
   },
@@ -5002,6 +5152,32 @@
      "valid": true,
      "validation_messages": []
     }
+   },
+   {
+    "attempt_count": 1,
+    "initial_arguments_redacted": {
+     "query": {
+      "length": 94,
+      "sha256": "4b0e86c14ffc27cb1c405ea237aa937dd10ce3917401b0ad2b1e0489c6ea8ba8",
+      "type": "str"
+     }
+    },
+    "repaired_arguments_redacted": null,
+    "repaired_validation_result": null,
+    "tool_name": "read_only_file_search",
+    "validation_result": {
+     "dispatch_allowed": true,
+     "final_valid": true,
+     "missing_arguments": [],
+     "repair_attempted": false,
+     "repair_succeeded": false,
+     "schema_errors": [],
+     "semantic_errors": [],
+     "tool_name": "read_only_file_search",
+     "unknown_arguments": [],
+     "valid": true,
+     "validation_messages": []
+    }
    }
   ],
   "tool_requests": [
@@ -5018,6 +5194,14 @@
      "query": "Atlas approved budget"
     },
     "request_id": "<uuid-6>",
+    "step_id": null,
+    "tool_name": "read_only_file_search"
+   },
+   {
+    "arguments": {
+     "query": "approved budget Project Atlas local benchmark documents correction replaced superseded revised"
+    },
+    "request_id": "<uuid-7>",
     "step_id": null,
     "tool_name": "read_only_file_search"
    }
@@ -5107,6 +5291,50 @@
      "truncated": false
     },
     "request_id": "<uuid-6>",
+    "started_at": "<timestamp>",
+    "success": true,
+    "tool_name": "read_only_file_search"
+   },
+   {
+    "completed_at": "<timestamp>",
+    "duration_ms": "<duration_ms>",
+    "error": null,
+    "evidence": [],
+    "output": {
+     "matches": [
+      {
+       "content_sha256": "ee5e3425c833ec7aadf84bb66500b4ca6ad7c993c9762e19d8ff67a3c7496804",
+       "document_title": "Project Atlas",
+       "line_end": 6,
+       "line_number": 3,
+       "line_start": 3,
+       "location": null,
+       "relative_path": "atlas.md",
+       "root_label": "documents1",
+       "snippet": "[A1] Project Atlas launched on 2025-02-14. [A2] The Atlas trial processed 120 samples. [A3] The trial completed in 4 hours. [A4] Mina Chen owns the Atlas review.",
+       "source_id": "documents1:atlas.md"
+      },
+      {
+       "content_sha256": "ee5e3425c833ec7aadf84bb66500b4ca6ad7c993c9762e19d8ff67a3c7496804",
+       "document_title": "Project Atlas",
+       "line_end": 1,
+       "line_number": 1,
+       "line_start": 1,
+       "location": null,
+       "relative_path": "atlas.md",
+       "root_label": "documents1",
+       "snippet": "# Project Atlas",
+       "source_id": "documents1:atlas.md"
+      }
+     ],
+     "query": "approved budget Project Atlas local benchmark documents correction replaced superseded revised",
+     "ranking": "keyword",
+     "scanned_files": 2,
+     "skipped_entries": 0,
+     "skipped_files": [],
+     "truncated": false
+    },
+    "request_id": "<uuid-7>",
     "started_at": "<timestamp>",
     "success": true,
     "tool_name": "read_only_file_search"
@@ -5216,6 +5444,15 @@
      "details": "No document evidence was cited.",
      "evidence_ids": [],
      "name": "document_evidence_support",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
+     "details": "No figure the sources mark as superseded is reported as current.",
+     "evidence_ids": [],
+     "name": "current_figure_reported",
      "passed": true,
      "score": 1.0,
      "weight": 0.0
@@ -5349,12 +5586,12 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 414,
+      "input_tokens": 464,
       "kind": "model_usage",
       "output_tokens": 22,
       "phase": "answer",
       "reason": null,
-      "total_tokens": 436
+      "total_tokens": 486
      },
      {
       "accepted": true,
@@ -5376,12 +5613,12 @@
       "total_tokens": 751
      }
     ],
-    "input_tokens": 1746,
+    "input_tokens": 1796,
     "model_attempts": 3,
     "output_tokens": 63,
     "tier": "standard",
     "tool_attempts": 2,
-    "total_tokens": 1809
+    "total_tokens": 1859
    },
    "follow_up_rounds": 1,
    "host_actions": [
@@ -5603,6 +5840,15 @@
       "details": "No document evidence was cited.",
       "evidence_ids": [],
       "name": "document_evidence_support",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "No figure the sources mark as superseded is reported as current.",
+      "evidence_ids": [],
+      "name": "current_figure_reported",
       "passed": true,
       "score": 1.0,
       "weight": 0.0
@@ -5991,6 +6237,15 @@
     },
     {
      "critical": true,
+     "details": "No figure the sources mark as superseded is reported as current.",
+     "evidence_ids": [],
+     "name": "current_figure_reported",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
      "evidence_ids": [],
      "name": "asked_detail_answered",
@@ -6091,20 +6346,20 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 291,
+      "input_tokens": 341,
       "kind": "model_usage",
       "output_tokens": 11,
       "phase": "answer",
       "reason": null,
-      "total_tokens": 302
+      "total_tokens": 352
      }
     ],
-    "input_tokens": 843,
+    "input_tokens": 893,
     "model_attempts": 2,
     "output_tokens": 43,
     "tier": "standard",
     "tool_attempts": 1,
-    "total_tokens": 886
+    "total_tokens": 936
    },
    "model_telemetry": []
   },
@@ -6308,6 +6563,15 @@
       "details": "No document evidence was cited.",
       "evidence_ids": [],
       "name": "document_evidence_support",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "No figure the sources mark as superseded is reported as current.",
+      "evidence_ids": [],
+      "name": "current_figure_reported",
       "passed": true,
       "score": 1.0,
       "weight": 0.0
@@ -6567,6 +6831,15 @@
     },
     {
      "critical": true,
+     "details": "No figure the sources mark as superseded is reported as current.",
+     "evidence_ids": [],
+     "name": "current_figure_reported",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
      "evidence_ids": [],
      "name": "asked_detail_answered",
@@ -6754,20 +7027,20 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 516,
+      "input_tokens": 566,
       "kind": "model_usage",
       "output_tokens": 18,
       "phase": "answer",
       "reason": null,
-      "total_tokens": 534
+      "total_tokens": 584
      }
     ],
-    "input_tokens": 1705,
+    "input_tokens": 1755,
     "model_attempts": 3,
     "output_tokens": 113,
     "tier": "standard",
     "tool_attempts": 2,
-    "total_tokens": 1818
+    "total_tokens": 1868
    },
    "host_actions": [
     {
@@ -7017,6 +7290,15 @@
       "details": "No document evidence was cited.",
       "evidence_ids": [],
       "name": "document_evidence_support",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "No figure the sources mark as superseded is reported as current.",
+      "evidence_ids": [],
+      "name": "current_figure_reported",
       "passed": true,
       "score": 1.0,
       "weight": 0.0
@@ -7494,6 +7776,15 @@
     },
     {
      "critical": true,
+     "details": "No figure the sources mark as superseded is reported as current.",
+     "evidence_ids": [],
+     "name": "current_figure_reported",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
      "evidence_ids": [],
      "name": "asked_detail_answered",
@@ -7598,20 +7889,20 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 259,
+      "input_tokens": 309,
       "kind": "model_usage",
       "output_tokens": 15,
       "phase": "answer",
       "reason": null,
-      "total_tokens": 274
+      "total_tokens": 324
      }
     ],
-    "input_tokens": 1377,
+    "input_tokens": 1427,
     "model_attempts": 3,
     "output_tokens": 63,
     "tier": "standard",
     "tool_attempts": 0,
-    "total_tokens": 1440
+    "total_tokens": 1490
    },
    "model_telemetry": []
   },
@@ -7831,6 +8122,15 @@
      },
      {
       "critical": true,
+      "details": "No figure the sources mark as superseded is reported as current.",
+      "evidence_ids": [],
+      "name": "current_figure_reported",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
       "details": "The answer gives the kind of detail asked for, or says it is not stated.",
       "evidence_ids": [],
       "name": "asked_detail_answered",
@@ -8038,6 +8338,15 @@
     },
     {
      "critical": true,
+     "details": "No figure the sources mark as superseded is reported as current.",
+     "evidence_ids": [],
+     "name": "current_figure_reported",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
      "evidence_ids": [],
      "name": "asked_detail_answered",
@@ -8225,20 +8534,20 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 508,
+      "input_tokens": 558,
       "kind": "model_usage",
       "output_tokens": 18,
       "phase": "answer",
       "reason": null,
-      "total_tokens": 526
+      "total_tokens": 576
      }
     ],
-    "input_tokens": 1696,
+    "input_tokens": 1746,
     "model_attempts": 3,
     "output_tokens": 110,
     "tier": "standard",
     "tool_attempts": 2,
-    "total_tokens": 1806
+    "total_tokens": 1856
    },
    "host_actions": [
     {
@@ -8491,6 +8800,15 @@
       "details": "No document evidence was cited.",
       "evidence_ids": [],
       "name": "document_evidence_support",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "No figure the sources mark as superseded is reported as current.",
+      "evidence_ids": [],
+      "name": "current_figure_reported",
       "passed": true,
       "score": 1.0,
       "weight": 0.0
@@ -8968,6 +9286,15 @@
     },
     {
      "critical": true,
+     "details": "No figure the sources mark as superseded is reported as current.",
+     "evidence_ids": [],
+     "name": "current_figure_reported",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
      "evidence_ids": [],
      "name": "asked_detail_answered",
@@ -9068,20 +9395,20 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 321,
+      "input_tokens": 371,
       "kind": "model_usage",
       "output_tokens": 28,
       "phase": "answer",
       "reason": null,
-      "total_tokens": 349
+      "total_tokens": 399
      }
     ],
-    "input_tokens": 903,
+    "input_tokens": 953,
     "model_attempts": 2,
     "output_tokens": 60,
     "tier": "standard",
     "tool_attempts": 1,
-    "total_tokens": 963
+    "total_tokens": 1013
    },
    "model_telemetry": []
   },
@@ -9292,6 +9619,15 @@
       "details": "No document evidence was cited.",
       "evidence_ids": [],
       "name": "document_evidence_support",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "No figure the sources mark as superseded is reported as current.",
+      "evidence_ids": [],
+      "name": "current_figure_reported",
       "passed": true,
       "score": 1.0,
       "weight": 0.0
@@ -9551,6 +9887,15 @@
     },
     {
      "critical": true,
+     "details": "No figure the sources mark as superseded is reported as current.",
+     "evidence_ids": [],
+     "name": "current_figure_reported",
+     "passed": true,
+     "score": 1.0,
+     "weight": 0.0
+    },
+    {
+     "critical": true,
      "details": "The answer gives the kind of detail asked for, or says it is not stated.",
      "evidence_ids": [],
      "name": "asked_detail_answered",
@@ -9694,20 +10039,20 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 475,
+      "input_tokens": 525,
       "kind": "model_usage",
       "output_tokens": 29,
       "phase": "answer",
       "reason": null,
-      "total_tokens": 504
+      "total_tokens": 554
      }
     ],
-    "input_tokens": 1065,
+    "input_tokens": 1115,
     "model_attempts": 2,
     "output_tokens": 65,
     "tier": "standard",
     "tool_attempts": 2,
-    "total_tokens": 1130
+    "total_tokens": 1180
    },
    "host_actions": [
     {
@@ -9935,6 +10280,15 @@
       "details": "Cited document evidence supports the answer's concrete terms.",
       "evidence_ids": [],
       "name": "document_evidence_support",
+      "passed": true,
+      "score": 1.0,
+      "weight": 0.0
+     },
+     {
+      "critical": true,
+      "details": "No figure the sources mark as superseded is reported as current.",
+      "evidence_ids": [],
+      "name": "current_figure_reported",
       "passed": true,
       "score": 1.0,
       "weight": 0.0

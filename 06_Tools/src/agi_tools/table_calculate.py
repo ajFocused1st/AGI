@@ -163,6 +163,10 @@ def _resolve_column(name: str, columns: list[str], what: str) -> str:
     return found
 
 
+# Files whose text is table rows ("## Sheet" / "Row N | ..."), see document_text.
+TABLE_SUFFIXES = frozenset({".xlsx", ".csv", ".tsv"})
+
+
 class TableCalculate(BaseTool[TableCalculateInput, TableCalculateOutput]):
     """Filter a spreadsheet's rows and compute over a column, exactly."""
 
@@ -183,6 +187,13 @@ class TableCalculate(BaseTool[TableCalculateInput, TableCalculateOutput]):
         self._reader = reader
 
     def preflight(self, tool_input: TableCalculateInput) -> list[str]:
+        # Prose has no table rows: refuse before dispatch rather than fail as a tool call.
+        suffix = "." + tool_input.relative_path.rsplit(".", 1)[-1].casefold() if "." in tool_input.relative_path else ""
+        if suffix not in TABLE_SUFFIXES:
+            return [
+                "relative_path: table_calculate works only on spreadsheets "
+                f"({', '.join(sorted(TABLE_SUFFIXES))}); use the search or reader for text"
+            ]
         return self._reader.preflight(
             ReadOnlyFileReaderInput(root_label=tool_input.root_label, relative_path=tool_input.relative_path)
         )

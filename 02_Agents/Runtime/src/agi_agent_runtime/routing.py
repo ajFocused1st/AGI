@@ -76,7 +76,9 @@ DEFAULT_ROUTING_POLICIES = MappingProxyType(
         ReasoningTier.STANDARD: RoutingPolicy(
             tier=ReasoningTier.STANDARD,
             budget=BudgetPolicy(
-                max_model_calls=5,
+                # Easy questions use 2-3; composing a multi-fact calculation (blanks, values,
+                # answer) after a plan and its fix needs up to 7.
+                max_model_calls=7,
                 max_tool_calls=8,
                 # Totals are per run, summed over its model calls. Spreadsheet rows and passages
                 # can make a prompt fill most of an 8K window (~7,500 tokens), and a plan, a
