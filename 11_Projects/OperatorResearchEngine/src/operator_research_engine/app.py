@@ -7,6 +7,8 @@ import sys
 import asyncio
 from collections.abc import Sequence
 
+from agi_memory import Conversation
+
 from .dependencies import build_engine
 from .settings import load_settings
 
@@ -42,6 +44,8 @@ async def _run(arguments: argparse.Namespace) -> int:
             print(f"error: {type(error).__name__}: {error}")
             return 1
     print("Ask a question (press Enter on an empty line, or type exit, to quit).")
+    print("Follow-ups work: ask 'and the South site?' after a question. Type new to start over.")
+    conversation = Conversation()
     while True:
         try:
             goal = _read_question().replace("﻿", "").strip()
@@ -50,9 +54,13 @@ async def _run(arguments: argparse.Namespace) -> int:
             return 0
         if not goal or goal.casefold() in {"exit", "quit"}:
             return 0
+        if goal.casefold() in {"new", "reset"}:
+            conversation.clear()
+            print("Started a new conversation.")
+            continue
         print("Researching...")
         try:
-            await _ask(engine, goal, arguments.json)
+            await _ask(engine, goal, arguments.json, conversation=conversation)
         except Exception as error:  # keep the session alive after one failed question
             print(f"error: {type(error).__name__}: {error}")
 
@@ -78,8 +86,15 @@ def _read_question() -> str:
     return text
 
 
-async def _ask(engine: object, goal: str, as_json: bool) -> int:
-    response = await engine.research(goal)  # type: ignore[attr-defined]
+async def _ask(
+    engine: object, goal: str, as_json: bool, *, conversation: Conversation | None = None
+) -> int:
+    resolved = await engine.resolve(goal, conversation)  # type: ignore[attr-defined]
+    if resolved != " ".join(goal.split()):
+        print(f"(understood as: {resolved})")
+    response = await engine.research(resolved, asked_as=goal)  # type: ignore[attr-defined]
+    if conversation is not None:
+        conversation.add(resolved, response.answer)
     if as_json:
         print(response.model_dump_json(indent=2))
     else:

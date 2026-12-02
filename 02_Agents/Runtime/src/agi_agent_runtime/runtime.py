@@ -220,6 +220,12 @@ class AgentRuntime:
             else get_routing_policy(routing_policy or ReasoningTier.STANDARD)
         )
 
+    @property
+    def model_adapter(self) -> ModelAdapter:
+        """The plugged-in model, for host steps outside a run (e.g. resolving follow-ups)."""
+
+        return self._model
+
     def _reply_limit(self, step_limit: int) -> int:
         if self._max_output_tokens is None:
             return step_limit

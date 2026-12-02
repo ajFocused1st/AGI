@@ -21,3 +21,17 @@ The first memory keeps **evidence, not conclusions**.
   scores never depend on earlier runs.
 
 `FindingStore.forget(id)` removes a finding; `recent()` lists them.
+
+## Conversation follow-ups (working memory)
+
+`Conversation` keeps the last four questions and answers of one conversation, in memory
+only (never on disk). When a new question leans on an earlier one ("and what about the
+South site?", "when was it installed?"), the plugged-in model rewrites it to stand alone
+(`agi_agent_runtime.resolve_follow_up`, phase `resolve`) before anything is searched.
+The rewrite only says what the question refers to; the rewritten question is then
+researched and graded like any other, so an earlier answer is never trusted as a fact.
+Questions with no referring words cost no extra model call.
+
+- Console: one conversation per browser tab; **New** starts a fresh one. The page shows
+  "Understood as: …" under a rewritten question.
+- Command line (interactive mode): follow-ups work in one session; type `new` to reset.

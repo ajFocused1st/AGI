@@ -21,6 +21,7 @@ from uuid import UUID
 
 from agi_agent_runtime import ReasoningTier
 from agi_contracts import AgentResponse
+from agi_memory import Conversation, ConversationBook
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -49,6 +50,8 @@ class Console:
         self._engines: dict[ReasoningTier, OperatorResearchEngine] = {}
         self._building = asyncio.Lock()
         self.busy = asyncio.Lock()
+        # One conversation per browser tab, for follow-up questions; memory only.
+        self.conversations = ConversationBook()
 
     async def engine(self, tier: ReasoningTier | None = None) -> OperatorResearchEngine:
         tier = tier or self.settings.reasoning_tier
@@ -99,6 +102,7 @@ def run_payload(response: dict[str, Any], record: dict[str, Any] | None) -> dict
     return {
         "run_id": str(response.get("run_id", "")),
         "goal": (record.get("request") or {}).get("goal"),
+        "asked_as": ((record.get("request") or {}).get("metadata") or {}).get("asked_as"),
         "answer": response.get("answer", ""),
         "status": response.get("status"),
         "verdict": evaluation.get("verdict"),
@@ -235,12 +239,19 @@ def create_app(console: Console, static_dir: Path | None = None) -> FastAPI:
     async def ask(
         q: str = Query(min_length=1, max_length=MAX_QUESTION_CHARACTERS),
         tier: ReasoningTier | None = None,
+        conversation: str | None = Query(default=None, max_length=64),
     ) -> StreamingResponse:
         question = q.strip()
         if not question:
             raise HTTPException(status_code=422, detail="the question is empty")
+        thread: Conversation | None = None
+        if conversation:
+            try:
+                thread = console.conversations.get(str(UUID(conversation)))
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail="conversation must be a UUID") from exc
         return StreamingResponse(
-            _ask_stream(console, question, tier),
+            _ask_stream(console, question, tier, thread),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )
@@ -252,7 +263,10 @@ def create_app(console: Console, static_dir: Path | None = None) -> FastAPI:
 
 
 async def _ask_stream(
-    console: Console, question: str, tier: ReasoningTier | None
+    console: Console,
+    question: str,
+    tier: ReasoningTier | None,
+    conversation: Conversation | None = None,
 ) -> AsyncIterator[str]:
     if console.busy.locked():
         yield _sse({"type": "waiting", "message": "Another question is running; yours is next."})
@@ -263,7 +277,21 @@ async def _ask_stream(
             yield _sse({"type": "start", "question": question, "tier": (tier or console.settings.reasoning_tier).value})
             engine = await console.engine(tier)
             console.observer.attach(queue.put_nowait)
-            task = asyncio.create_task(engine.research(question))
+
+            async def answer() -> AgentResponse:
+                # A follow-up ("and the South site?") is first made to stand alone.
+                resolve = getattr(engine, "resolve", None)
+                resolved = await resolve(question, conversation) if resolve else question
+                if resolved != " ".join(question.split()):
+                    queue.put_nowait({"type": "resolved", "question": resolved})
+                    response = await engine.research(resolved, asked_as=question)
+                else:
+                    response = await engine.research(resolved)
+                if conversation is not None:
+                    conversation.add(resolved, response.answer)
+                return response
+
+            task = asyncio.create_task(answer())
             while True:
                 getter = asyncio.ensure_future(queue.get())
                 done, _ = await asyncio.wait({task, getter}, return_when=asyncio.FIRST_COMPLETED)

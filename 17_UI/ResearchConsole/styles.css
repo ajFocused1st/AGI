@@ -231,6 +231,8 @@ button { font: inherit; color: inherit; }
 .run { display: flex; flex-direction: column; gap: 16px; animation: rise .4s ease-out; }
 .run-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .run-question { font-size: 21px; line-height: 1.3; font-weight: 650; letter-spacing: -.015em; max-width: 760px; }
+.run-resolved { margin-top: 4px; color: var(--ink-2); font-size: 13.5px; max-width: 760px; }
+.run-resolved b { color: var(--sense); font-weight: 600; }
 .stats { display: flex; gap: 14px; color: var(--muted); flex-wrap: wrap; }
 .stats b { color: var(--ink); font-weight: 600; }
 .run-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }

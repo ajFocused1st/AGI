@@ -24,7 +24,12 @@ class _FakeEngine:
         self._observer = observer
         self._runtime_root = runtime_root
 
-    async def research(self, goal: str) -> AgentResponse:
+    async def resolve(self, question: str, conversation) -> str:
+        if conversation is not None and conversation.turns and question.startswith("And "):
+            return "How much stock is at " + question[4:].rstrip("?") + "?"
+        return question
+
+    async def research(self, goal: str, asked_as: str | None = None) -> AgentResponse:
         self._observer.emit({"type": "model_start", "phase": "plan", "model": "fake"})
         self._observer.emit({"type": "model_end", "phase": "plan", "ok": True, "ms": 5,
                              "input_tokens": 100, "output_tokens": 20})
@@ -51,7 +56,7 @@ class _FakeEngine:
         folder.mkdir(parents=True)
         (folder / "run.json").write_text(json.dumps({
             "run_id": str(run_id),
-            "request": {"goal": goal},
+            "request": {"goal": goal, "metadata": {"asked_as": asked_as} if asked_as else {}},
             "response": response,
             "evaluation": {"verdict": "passed", "rule_based_checks": []},
             "model_id": "fake",
@@ -122,6 +127,22 @@ class ConsoleServerTests(unittest.TestCase):
         self.assertTrue(result["evidence"][0]["cited"])
         self.assertEqual(result["tokens"], 120)
         self.assertEqual(self.built_tiers, ["deep"])
+
+    def test_a_follow_up_is_understood_from_the_same_conversation_only(self) -> None:
+        conversation = "6f2c1e9a-4b7d-4a3e-9c1f-2d8e7b4a6c05"
+        self.client.get("/api/ask", params={"q": "How much stock is at North?", "conversation": conversation})
+        events = _events(self.client.get("/api/ask", params={"q": "And South?", "conversation": conversation}).text)
+
+        resolved = [event for event in events if event["type"] == "resolved"]
+        self.assertEqual(resolved, [{"type": "resolved", "question": "How much stock is at South?"}])
+        self.assertEqual(events[-1]["goal"], "How much stock is at South?")
+        self.assertEqual(events[-1]["asked_as"], "And South?")
+
+        other = _events(self.client.get("/api/ask", params={"q": "And South?", "conversation": str(uuid4())}).text)
+        self.assertNotIn("resolved", [event["type"] for event in other])  # a new tab starts fresh
+        self.assertEqual(
+            self.client.get("/api/ask", params={"q": "x", "conversation": "../not-an-id"}).status_code, 422
+        )
 
     def test_saved_runs_are_listed_and_reopened(self) -> None:
         self.client.get("/api/ask", params={"q": "How much stock is at North?"})

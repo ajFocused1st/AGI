@@ -5,10 +5,10 @@ from __future__ import annotations
 import sqlite3
 from datetime import UTC, datetime
 
-from agi_agent_runtime import AgentRuntime
+from agi_agent_runtime import AgentRuntime, resolve_follow_up
 from agi_agent_runtime.requirement_defaults import infer_task_requirements
 from agi_contracts import AgentProfile, AgentRequest, AgentResponse, TaskRequirements
-from agi_memory import FindingStore, RememberedPassage
+from agi_memory import Conversation, FindingStore, RememberedPassage
 from agi_tools import SkippedFile
 
 _SKIP_REASONS = {
@@ -62,10 +62,31 @@ class OperatorResearchEngine:
         ]
         return "\n".join(lines)
 
+    async def resolve(self, goal: str, conversation: Conversation | None) -> str:
+        """The question made to stand alone using the conversation so far (or unchanged).
+
+        Only a question that leans on an earlier one ("and the South site?") costs a model
+        call; the rewrite is then researched and graded like any question.
+        """
+
+        if conversation is None:
+            return " ".join(goal.split())
+        return await resolve_follow_up(
+            self._runtime.model_adapter, self._profile.model, conversation.turns, goal
+        )
+
     async def research(
-        self, goal: str, *, requirements: TaskRequirements | None = None
+        self,
+        goal: str,
+        *,
+        requirements: TaskRequirements | None = None,
+        asked_as: str | None = None,
     ) -> AgentResponse:
-        request = AgentRequest(goal=goal, agent_profile_id=self._profile.id)
+        """Research one question. ``asked_as`` is the user's own wording when ``goal`` is
+        its stand-alone rewrite; it is kept in the run record."""
+
+        metadata = {"asked_as": asked_as} if asked_as and asked_as.strip() != goal.strip() else {}
+        request = AgentRequest(goal=goal, agent_profile_id=self._profile.id, metadata=metadata)
         if requirements is None:
             # Never run ungoverned: infer conservative host-side requirements.
             usable_tools = (

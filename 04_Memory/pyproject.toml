@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "Verified-findings memory for the AGI workspace"
 requires-python = ">=3.11"
 dependencies = [
+    "agi-agent-runtime>=0.1.0",
     "agi-contracts>=0.1.0",
     "agi-tools>=0.1.0",
     "pydantic>=2.7,<3",

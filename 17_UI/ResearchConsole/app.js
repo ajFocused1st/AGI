@@ -83,6 +83,7 @@ const PHASE_LABEL = {
   answer_followup: "Answering after a follow-up search",
   answer_bridge: "Answering across documents",
   answer_web: "Answering from web results",
+  resolve: "Working out what the follow-up refers to",
   tool_argument_repair: "Fixing a tool request",
   critique: "Reviewing its own answer",
 };
@@ -374,7 +375,8 @@ async function openRun(runId) {
   if (!response.ok) return;
   const payload = await response.json();
   closeRail();
-  beginRun(payload.goal || "Saved run", { live: false });
+  beginRun(payload.asked_as || payload.goal || "Saved run", { live: false });
+  if (payload.asked_as) showResolved(payload.goal);
   resetMap();
   const counts = {};
   for (const tool of payload.tools || []) {
@@ -394,6 +396,7 @@ function beginRun(question, { live }) {
   state.liveItems = {};
   $("#run").hidden = false;
   $("#run-question").textContent = question;
+  showResolved(null);
   $("#timeline").replaceChildren();
   $("#answer").replaceChildren(el("div", { class: "skeleton" }), el("div", { class: "skeleton" }), el("div", { class: "skeleton short" }));
   $("#checks-box").hidden = true;
@@ -402,6 +405,25 @@ function beginRun(question, { live }) {
   drawSeal(null);
   updateStats();
   $(".body-map").classList.toggle("working", live);
+}
+
+function showResolved(text) {
+  const line = $("#run-resolved");
+  line.hidden = !text;
+  line.replaceChildren(...(text ? [el("b", { text: "Understood as: " }), text] : []));
+}
+
+/* A conversation per tab, so follow-ups ("and the South site?") know what came before. */
+function conversationId(fresh = false) {
+  let id = null;
+  try { id = fresh ? null : sessionStorage.getItem("conversation"); } catch { /* storage off */ }
+  if (!id) {
+    id = crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) =>
+      (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
+    try { sessionStorage.setItem("conversation", id); } catch { /* storage off */ }
+  }
+  state.conversation = id;
+  return id;
 }
 
 function updateStats(final) {
@@ -457,6 +479,10 @@ function handleEvent(event) {
   switch (event.type) {
     case "waiting":
       addTimeline("", "Waiting", event.message);
+      break;
+    case "resolved":
+      showResolved(event.question);
+      addTimeline("brain", "Understood the follow-up", event.question);
       break;
     case "start":
       addTimeline("", "Question received", `${event.tier} budget`);
@@ -518,7 +544,7 @@ function ask(question) {
   resetMap();
   setVital("working", "Thinking");
   $("#ask").disabled = true;
-  const params = new URLSearchParams({ q: question });
+  const params = new URLSearchParams({ q: question, conversation: state.conversation || conversationId() });
   if (state.tier) params.set("tier", state.tier);
   const source = new EventSource(`/api/ask?${params}`);
   state.source = source;
@@ -798,6 +824,7 @@ function setupComposer() {
   });
   $("#new-question").addEventListener("click", () => {
     if (state.source) return;
+    conversationId(true); // a new conversation: follow-ups no longer refer to earlier questions
     $("#run").hidden = true;
     resetMap();
     map.nodes.grader.sub.textContent = NODES.grader.sub;

@@ -3,6 +3,7 @@
 from .drafts import AnswerDraft, CritiqueDraft
 from .budgets import BudgetExceeded, BudgetGovernor, BudgetLedger
 from .fast_path import FastPathResult, FastPathRunner
+from .follow_up import Turn, leans_on_context, resolve_follow_up
 from .ports import ModelAdapter, ToolExecutor
 from .precheck import HostPrecheckError, HostPrecheckResult, run_host_precheck
 from .routing import BudgetPolicy, ReasoningTier, RoutingPolicy, get_routing_policy
@@ -28,6 +29,9 @@ __all__ = [
     "ReasoningTier",
     "RuntimeExecutionError",
     "RoutingPolicy",
+    "Turn",
+    "leans_on_context",
+    "resolve_follow_up",
     "ToolExecutor",
     "get_routing_policy",
     "run_host_precheck",
