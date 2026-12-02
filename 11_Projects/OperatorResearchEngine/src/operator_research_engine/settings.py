@@ -41,6 +41,20 @@ class PlanningSettings(BaseModel):
     host_plan_search_questions: bool = False
 
 
+class WebSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    # Off unless the config turns it on; the agent profile must also allow web_search.
+    enabled: bool = False
+    # Read from BRAVE_SEARCH_API_KEY (the environment, or this project's .env file).
+    api_key: SecretStr | None = None
+    results_per_search: int = Field(default=5, ge=1, le=10)
+    # Paid searches: at most this many per question, and per calendar day.
+    max_searches_per_question: int = Field(default=2, ge=1, le=10)
+    max_searches_per_day: int = Field(default=100, ge=1, le=5000)
+    timeout_seconds: float = Field(default=10, ge=1, le=30)
+
+
 class RunPodSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -68,6 +82,7 @@ class ProjectSettings(BaseModel):
     runpod: RunPodSettings = Field(default_factory=RunPodSettings)
     retrieval: RetrievalSettings = Field(default_factory=RetrievalSettings)
     planning: PlanningSettings = Field(default_factory=PlanningSettings)
+    web: WebSettings = Field(default_factory=WebSettings)
 
     @field_validator("model_provider")
     @classmethod
@@ -146,11 +161,40 @@ def load_settings(config_path: str | Path | None = None) -> ProjectSettings:
         if environment_name in os.environ:
             runpod[field_name] = os.environ[environment_name]
     raw["runpod"] = runpod
+    web = dict(raw.get("web") or {})
+    brave_key = os.environ.get("BRAVE_SEARCH_API_KEY") or read_env_file(project_root / ".env").get(
+        "BRAVE_SEARCH_API_KEY"
+    )
+    if brave_key:
+        web["api_key"] = brave_key
+    raw["web"] = web
     if "AGI_RUNTIME_ROOT" in os.environ:
         raw["runtime_root"] = os.environ["AGI_RUNTIME_ROOT"]
     if "AGI_DOCUMENT_ROOT" in os.environ:
         raw["document_roots"] = [os.environ["AGI_DOCUMENT_ROOT"]]
     return ProjectSettings.model_validate(raw)
+
+
+def read_env_file(path: Path) -> dict[str, str]:
+    """KEY=value lines from a local .env file (missing file: nothing). Values are not logged."""
+
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except OSError:
+        return {}
+    values: dict[str, str] = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip().removeprefix("export ").strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if key and value:
+            values[key] = value
+    return values
 
 
 def _is_within(candidate: Path, root: Path) -> bool:

@@ -52,23 +52,25 @@ const NODES = {
   reader: { x: 270, y: 196, r: 25, label: "Reader", sub: "reads files" },
   table: { x: 390, y: 196, r: 25, label: "Table maths", sub: "sums rows" },
   calc: { x: 510, y: 178, r: 25, label: "Calculator", sub: "arithmetic" },
-  web: { x: 45, y: 196, r: 21, label: "Web", sub: "not built yet", dormant: true },
+  web: { x: 45, y: 196, r: 21, label: "Web", sub: "searches online" },
 };
 const LINKS = [
   ["brain", "grader"], ["brain", "memory", true], ["brain", "search"], ["brain", "reader"],
-  ["brain", "table"], ["brain", "calc"], ["search", "web", true],
+  ["brain", "table"], ["brain", "calc"], ["search", "web"],
 ];
 const TOOL_NODE = {
   read_only_file_search: "search",
   read_only_file_reader: "reader",
   table_calculate: "table",
   calculator: "calc",
+  web_search: "web",
 };
 const TOOL_LABEL = {
   read_only_file_search: "Searched the documents",
   read_only_file_reader: "Read a file",
   table_calculate: "Calculated over table rows",
   calculator: "Calculated",
+  web_search: "Searched the web",
 };
 const PHASE_LABEL = {
   plan: "Planning the research",
@@ -78,6 +80,7 @@ const PHASE_LABEL = {
   answer_correction: "Correcting the answer",
   answer_followup: "Answering after a follow-up search",
   answer_bridge: "Answering across documents",
+  answer_web: "Answering from web results",
   tool_argument_repair: "Fixing a tool request",
   critique: "Reviewing its own answer",
 };
@@ -138,11 +141,20 @@ function drawMap() {
     group.append(badge);
     nodes.append(group);
     map.nodes[key] = { group, sub, badge, count, uses: 0 };
-    const tip = spec.dormant
-      ? `${spec.label}: part of the planned body, not built yet.`
-      : nodeTip(key);
-    attachTip(group, () => tip);
+    attachTip(group, () => (group.classList.contains("dormant")
+      ? (key === "web"
+        ? "Web: switched off. Turn on web.enabled in the config and add BRAVE_SEARCH_API_KEY to .env."
+        : `${spec.label}: part of the planned body, not built yet.`)
+      : nodeTip(key)));
   }
+}
+
+function setWeb(on) {
+  const node = map.nodes.web;
+  if (!node) return;
+  node.group.classList.toggle("dormant", !on);
+  node.sub.textContent = on ? "searches online" : "switched off";
+  map.links["search-web"]?.classList.toggle("dormant", !on);
 }
 
 function nodeTip(key) {
@@ -153,6 +165,7 @@ function nodeTip(key) {
     reader: "Reads a stretch of one file, with page and line locations.",
     table: "Computes totals, counts and extremes over spreadsheet rows exactly.",
     calc: "Safe arithmetic, so the model never has to guess a number.",
+    web: "Searches the web (Brave) when your documents don't hold the answer, or when you ask for the web. Web results are checked like documents.",
   }[key];
 }
 
@@ -257,6 +270,7 @@ async function loadStatus() {
     setVital(status.busy ? "working" : "ready", status.busy ? "Busy" : "Ready");
     drawTiers(status.tiers, status.tier);
     drawDocuments(status.documents, status.unreadable);
+    setWeb(Boolean(status.web));
     return true;
   } catch (error) {
     state.online = false;
@@ -682,10 +696,14 @@ function drawEvidence(evidence) {
   const shown = evidence.filter((item) => filter === "all" || item.cited);
   $("#evidence").replaceChildren(...shown.map((item) => {
     const computed = item.tool === "calculator" || item.tool === "table_calculate";
-    return el("article", { class: "ev", "data-id": item.id, "data-source": item.source },
+    const web = item.tool === "web_search" && /^https?:\/\//.test(item.source || "");
+    const badge = computed ? "computed" : item.cited ? "cited" : "found";
+    return el("article", { class: `ev${web ? " web" : ""}`, "data-id": item.id, "data-source": item.source },
       el("div", { class: "ev-top" },
-        el("span", { class: `badge${computed ? " computed" : ""}`, text: computed ? "computed" : item.cited ? "cited" : "found" }),
-        el("span", { class: "ev-source", text: item.source, title: item.source }),
+        el("span", { class: `badge${computed ? " computed" : ""}`, text: web ? `${badge} · web` : badge }),
+        web
+          ? el("a", { class: "ev-source", text: item.source, title: item.source, href: item.source, target: "_blank", rel: "noopener noreferrer" })
+          : el("span", { class: "ev-source", text: item.source, title: item.source }),
         item.locator ? el("span", { class: "ev-loc", text: item.locator }) : null),
       el("p", { class: "ev-text", text: item.excerpt }));
   }));

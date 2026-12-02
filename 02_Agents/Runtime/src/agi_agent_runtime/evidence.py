@@ -34,6 +34,9 @@ def build_evidence_bundle(
         if result.tool_name == "read_only_file_reader":
             items.extend(_reader_evidence_items(result))
             continue
+        if result.tool_name == WEB_SEARCH_TOOL:
+            items.extend(_web_evidence_items(result))
+            continue
         if result.tool_name != "read_only_file_search":
             continue
         request = request_by_id.get(result.request_id)
@@ -243,6 +246,63 @@ def _reader_evidence_items(result: ToolResult) -> list[EvidenceItem]:
         )
         if len(items) >= _MAX_READER_LINES:
             break
+    return items
+
+
+WEB_SEARCH_TOOL = "web_search"
+
+
+def _web_evidence_items(result: ToolResult) -> list[EvidenceItem]:
+    """One citable item per web result: its snippet, page title and address.
+
+    Web text is checked like a document passage (source_type "web"), but it is never
+    readable with the file reader, and its address is kept as the source path.
+    """
+
+    query = result.output.get("query")
+    results = result.output.get("results")
+    if not isinstance(query, str) or not query.strip() or not isinstance(results, list):
+        return []
+    items: list[EvidenceItem] = []
+    for entry in results:
+        if not isinstance(entry, dict):
+            continue
+        source_hash = entry.get("content_sha256")
+        url = entry.get("url")
+        domain = entry.get("domain")
+        excerpt = _sanitize_excerpt(str(entry.get("snippet", "")))
+        if (
+            not isinstance(source_hash, str)
+            or len(source_hash) != 64
+            or not isinstance(url, str)
+            or not isinstance(domain, str)
+            or not domain
+            or not excerpt
+        ):
+            continue
+        title = entry.get("title")
+        age = entry.get("age")
+        items.append(
+            EvidenceItem(
+                source_id=safe_source_id(f"web:{domain}"),
+                source_hash=source_hash,
+                source_type="web",
+                excerpt=excerpt,
+                retrieval_query=query[:200],
+                retrieval_tool=result.tool_name,
+                metadata={
+                    "relative_path": url[:2000],
+                    "url": url[:2000],
+                    "location": _sanitize_excerpt(domain)[:120],
+                    **(
+                        {"document_title": _sanitize_excerpt(title)[:200]}
+                        if isinstance(title, str) and title.strip()
+                        else {}
+                    ),
+                    **({"page_age": _sanitize_excerpt(age)[:40]} if isinstance(age, str) and age.strip() else {}),
+                },
+            )
+        )
     return items
 
 

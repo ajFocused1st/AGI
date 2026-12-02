@@ -21,6 +21,14 @@ from .file_reader import (
 from .registry import DecisionRecorder, ToolRegistry
 from .semantic import EmbeddingUnavailableError, OllamaPassageEmbedder
 from .table_calculate import TableCalculate, TableCalculateInput, TableCalculateOutput
+from .web_search import (
+    DailySearchCounter,
+    WebResult,
+    WebSearch,
+    WebSearchConfig,
+    WebSearchInput,
+    WebSearchOutput,
+)
 
 __all__ = [
     "DocumentTextExtractor",
@@ -48,4 +56,10 @@ __all__ = [
     "TableCalculateOutput",
     "ToolInputError",
     "ToolRegistry",
+    "DailySearchCounter",
+    "WebResult",
+    "WebSearch",
+    "WebSearchConfig",
+    "WebSearchInput",
+    "WebSearchOutput",
 ]

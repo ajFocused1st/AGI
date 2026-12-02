@@ -301,6 +301,8 @@ button { font: inherit; color: inherit; }
 .ev.flash { border-color: var(--sense); box-shadow: 0 0 0 4px color-mix(in srgb, var(--sense) 22%, transparent), var(--shadow); transform: translateY(-2px); }
 .ev-top { display: flex; align-items: center; gap: 4px 8px; min-width: 0; flex-wrap: wrap; }
 .ev-source { font-weight: 650; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+a.ev-source { color: var(--sense); text-decoration: none; }
+a.ev-source:hover, a.ev-source:focus-visible { text-decoration: underline; }
 .ev-loc { font-family: var(--mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; margin-left: auto; }
 .ev-text { font-size: 13px; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; margin: 0; font-family: var(--sans); line-height: 1.5; }
 .badge { font: 600 10px var(--mono); text-transform: uppercase; letter-spacing: .05em; padding: 2px 6px; border-radius: 5px; background: color-mix(in srgb, var(--sense) 16%, transparent); color: var(--ink); flex: none; }

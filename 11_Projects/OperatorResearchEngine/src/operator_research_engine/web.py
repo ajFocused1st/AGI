@@ -203,6 +203,7 @@ def create_app(console: Console, static_dir: Path | None = None) -> FastAPI:
                     for item in engine.unreadable_files
                 ],
                 "busy": console.busy.locked(),
+                "web": bool(getattr(engine, "web_enabled", False)),
             }
         )
 

@@ -2,7 +2,9 @@
 
 A browser interface for the Operator Research Engine. It draws the agent as a body: the
 model (brain) in the middle, its tools below, the grader beside it, and the parts not
-built yet (memory, web) as dormant outlines. While a question runs, each model call and
+built yet (memory) as dormant outlines. The web part is live when the config turns on
+`web.enabled` and `BRAVE_SEARCH_API_KEY` is in the project's `.env` file; web evidence
+cards link to their page. While a question runs, each model call and
 tool call lights up its part of the map and appears in the timeline as it happens.
 
 ## Start it

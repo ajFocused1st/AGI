@@ -28,6 +28,12 @@ class OperatorResearchEngine:
         # Documents in the approved folders that no search will see.
         self.unreadable_files = unreadable_files
 
+    @property
+    def web_enabled(self) -> bool:
+        """Whether this engine may search the web (configured on and allowed by the profile)."""
+
+        return "web_search" in self._profile.allowed_tools
+
     def unreadable_files_notice(self) -> str | None:
         """One line per document the search cannot read, or None when it reads them all."""
 

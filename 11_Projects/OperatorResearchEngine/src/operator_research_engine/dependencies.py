@@ -25,6 +25,8 @@ from agi_tools import (
     ReadOnlyFileReaderConfig,
     TableCalculate,
     ReadOnlyFileSearch,
+    WebSearch,
+    WebSearchConfig,
     ReadOnlyFileSearchConfig,
     SearchRoot,
     ToolRegistry,
@@ -81,6 +83,17 @@ def build_engine(
         raise ValueError(f"Unsupported model provider: {settings.model_provider}")
     provider_settings = settings.ollama if settings.model_provider == "ollama" else settings.runpod
     profile = _load_profile(settings.profile_path).model_copy(update={"model": model_name})
+    # The web needs both: the profile allowing web_search and the config switching it on.
+    use_web = settings.web.enabled and WEB_SEARCH_TOOL in profile.allowed_tools
+    if use_web and settings.web.api_key is None:
+        raise ValueError(
+            "web.enabled is true but BRAVE_SEARCH_API_KEY is not set; add it to the project's "
+            ".env file or set web.enabled: false"
+        )
+    if not use_web and WEB_SEARCH_TOOL in profile.allowed_tools:
+        profile = profile.model_copy(
+            update={"allowed_tools": [name for name in profile.allowed_tools if name != WEB_SEARCH_TOOL]}
+        )
     configured_roots = tuple(str(path) for path in settings.document_roots)
     profile_roots = tuple(str(Path(path).resolve()) for path in profile.allowed_document_roots)
     if set(configured_roots) != set(profile_roots):
@@ -113,6 +126,19 @@ def build_engine(
     registry.register(reader)
     # Exact totals and counts over spreadsheet rows, through the reader's safety checks.
     registry.register(TableCalculate(reader))
+    if use_web:
+        assert settings.web.api_key is not None
+        registry.register(
+            WebSearch(
+                WebSearchConfig(
+                    api_key=settings.web.api_key.get_secret_value(),
+                    results_per_search=settings.web.results_per_search,
+                    max_searches_per_day=settings.web.max_searches_per_day,
+                    timeout_seconds=settings.web.timeout_seconds,
+                    usage_path=settings.runtime_root / "cache" / "web_search_usage.json",
+                )
+            )
+        )
     runtime = AgentRuntime(
         model_adapter=adapter if observer is None else ObservedModelAdapter(adapter, observer),
         tool_executor=registry if observer is None else ObservedToolExecutor(registry, observer),
@@ -130,6 +156,7 @@ def build_engine(
         # or a different temperature than the config names.
         temperature=provider_settings.temperature,
         max_output_tokens=provider_settings.max_tokens,
+        tool_call_limits={WEB_SEARCH_TOOL: settings.web.max_searches_per_question},
     )
     run_host_precheck(
         policy=routing_policy,
@@ -137,6 +164,9 @@ def build_engine(
         tools=registry.tools,
     )
     return OperatorResearchEngine(runtime=runtime, profile=profile, unreadable_files=unreadable_files)
+
+
+WEB_SEARCH_TOOL = "web_search"
 
 
 def _embedder(settings: ProjectSettings) -> OllamaPassageEmbedder | None:

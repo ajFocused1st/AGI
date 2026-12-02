@@ -123,6 +123,8 @@ def _tool_summary(result: ToolResult) -> str:
     for key in ("summary", "value"):
         if output.get(key) not in (None, ""):
             return str(output[key])[:200]
+    if isinstance(output.get("results"), list) and "searches_left_today" in output:
+        return f"{len(output['results'])} web result(s); {output['searches_left_today']} searches left today"
     for key in ("matches", "results", "passages"):
         if isinstance(output.get(key), list):
             return f"{len(output[key])} passage(s) found"

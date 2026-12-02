@@ -425,6 +425,58 @@ class RuleBasedEvaluatorTests(unittest.TestCase):
         self.assertFalse(wrong.passed)
         self.assertIn("25", wrong.details)
 
+    def test_web_results_are_checked_like_document_passages(self) -> None:
+        now = datetime.now(UTC)
+        evidence = EvidenceReference(
+            source_id="web_pumps.example.com",
+            source_path="https://pumps.example.com/kestrel/warranty",
+            locator="pumps.example.com",
+            excerpt="Every Kestrel pump carries a five-year warranty from the date of purchase.",
+            metadata={"retrieval_tool": "web_search", "source_type": "web"},
+        )
+        tool_request = ToolRequest(tool_name="web_search", arguments={"query": "Kestrel warranty"})
+        goal = "How long is the Kestrel pump warranty?"
+
+        def support_for(answer: str):
+            result = RuleBasedEvaluator().evaluate(
+                run_id=uuid4(),
+                request=AgentRequest(goal=goal),
+                plan=TaskPlan(goal=goal, steps=[TaskStep(description="Search", status=StepStatus.COMPLETED)]),
+                answer=answer,
+                evidence=[evidence],
+                citations=[Citation(evidence_id=evidence.evidence_id)],
+                tool_requests=[tool_request],
+                tool_results=[
+                    ToolResult(
+                        request_id=tool_request.request_id,
+                        tool_name="web_search",
+                        success=True,
+                        output={},
+                        started_at=now,
+                        completed_at=now,
+                        duration_ms=0,
+                    )
+                ],
+                permission_decisions=[
+                    PermissionDecision(
+                        request_id=tool_request.request_id,
+                        tool_name="web_search",
+                        allowed=True,
+                        reason="allowed",
+                        decided_at=now,
+                    )
+                ],
+                unsupported_claims=[],
+            )
+            return next(c for c in result.rule_based_checks if c.name == "document_evidence_support")
+
+        right = support_for("Every Kestrel pump carries a five-year warranty from the date of purchase.")
+        invented = support_for("Every Kestrel pump carries a 10-year warranty, extended in 2031.")
+
+        self.assertTrue(right.passed, right.details)
+        self.assertFalse(invented.passed, invented.details)  # not waved through as "no document cited"
+        self.assertIn("2031", invented.details)
+
     def test_a_denied_premise_is_supported_despite_grammar_words_and_dated_years(self) -> None:
         evidence = EvidenceReference(
             source_id="documents:report.txt",
