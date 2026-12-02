@@ -13,6 +13,8 @@ from collections.abc import Collection
 
 from agi_contracts import TaskRequirements
 
+from .spoken_numbers import spoken_arithmetic
+
 INFERRED_POLICY_VERSION = "task-requirements.inferred-v3"
 SEARCH_TOOL = "read_only_file_search"
 CALCULATOR_TOOL = "calculator"
@@ -71,7 +73,8 @@ def infer_task_requirements(goal: str, allowed_tools: Collection[str]) -> TaskRe
     grounded = False
     # Dates, cited ranges and codes are blanked so "2023-04-09" or "#BCS-2026-041" is not
     # read as a subtraction.
-    arithmetic_text = _IDENTIFIER.sub(" ", _NOT_ARITHMETIC.sub(" ", goal))
+    # "five times 8" is the calculation 5 * 8: words become digits and symbols first.
+    arithmetic_text = _IDENTIFIER.sub(" ", _NOT_ARITHMETIC.sub(" ", spoken_arithmetic(goal)))
     if _PLAN_ONLY.search(goal):
         pass  # A plan request needs no tools or evidence.
     elif (

@@ -70,6 +70,7 @@ from .requirements import capability_met, validate_plan_requirements, validate_r
 from .routing import ReasoningTier, RoutingPolicy, get_routing_policy
 from .tool_arguments import redact_arguments, validate_tool_arguments
 from .run_store import AtomicJsonRunStore
+from .spoken_numbers import digits_for_number_words
 
 
 HOST_RETRIEVAL_TOOL = "read_only_file_search"
@@ -2519,7 +2520,8 @@ def _numbers_in(text: str) -> set[str]:
 def _known_numbers(state: _RunState) -> set[str]:
     """Numbers the task or retrieved evidence supplies; calculator operands must come from here."""
 
-    known = _numbers_in(state.request.goal) | _NEUTRAL_CONSTANTS
+    # Numbers the question states in words ("five times 8") count as stated.
+    known = _numbers_in(digits_for_number_words(state.request.goal)) | _NEUTRAL_CONSTANTS
     for item in state.evidence:
         known |= _numbers_in(item.excerpt or "")
     for result in state.tool_results:
