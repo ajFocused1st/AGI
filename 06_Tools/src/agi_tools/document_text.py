@@ -12,13 +12,15 @@ guessed at: reading it needs OCR.
 
 Spreadsheets (openpyxl, optional) become one line per row that repeats the column names
 ("Row 7 | Item Code: BRK-101 | Unit Price: $34.50"), so a passage cut from the middle of a
-table still says what each value is. Hidden sheets are skipped. HTML keeps only what a
-reader sees: no scripts, styles or markup; headings become "#" lines and table rows
-become "cell | cell" lines.
+table still says what each value is. Hidden sheets are skipped. CSV and TSV files are
+read the same way, as one sheet named "CSV" whose first row names the columns. HTML
+keeps only what a reader sees: no scripts, styles or markup; headings become "#" lines
+and table rows become "cell | cell" lines.
 """
 
 from __future__ import annotations
 
+import csv
 import datetime as _dt
 import hashlib
 import html.parser
@@ -47,11 +49,13 @@ PDF_SUPPORTED = pypdf is not None
 XLSX_SUPPORTED = openpyxl is not None
 EXTRACTED_EXTENSIONS = frozenset(
     {
+        ".csv",
         ".docx",
         ".htm",
         ".html",
         *({".pdf"} if PDF_SUPPORTED else set()),
         *({".xlsx"} if XLSX_SUPPORTED else set()),
+        ".tsv",
     }
 )
 
@@ -215,6 +219,8 @@ def extract_text(suffix: str, raw: bytes) -> str:
         return _xlsx_text(raw)
     if suffix in (".htm", ".html"):
         return _html_text(raw)
+    if suffix in (".csv", ".tsv"):
+        return _csv_text(raw, tab=suffix == ".tsv")
     raise Unreadable("not_text")
 
 
@@ -424,6 +430,61 @@ def _sheet_lines(rows: list[tuple[int, list[tuple[int, str]]]]) -> list[str]:
         parts = [f"{header[column]}: {text}" if column in header else text for column, text in cells]
         lines.append(f"Row {number} | " + " | ".join(parts))
     return lines
+
+
+# --- CSV / TSV ---------------------------------------------------------------------
+
+CSV_SHEET = "CSV"
+
+
+def _csv_text(raw: bytes, *, tab: bool = False) -> str:
+    """A delimited text file as labelled rows, like a one-sheet workbook.
+
+    The first non-empty row names the columns when none of its cells is a number;
+    otherwise the same header search as for workbooks is used. The delimiter is detected
+    (comma, semicolon, tab or bar), and text that is not UTF-8 is read as Windows-1252.
+    """
+
+    if b"\x00" in raw[:8192]:
+        raise Unreadable("not_text")  # a binary file with a .csv name
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("cp1252", errors="replace")
+    if len(text) > MAX_EXTRACTED_CHARS:
+        raise Unreadable("too_large")
+    delimiter = "\t" if tab else _delimiter(text[:8192])
+    rows: list[tuple[int, list[tuple[int, str]]]] = []
+    scanned = 0
+    try:
+        for number, values in enumerate(csv.reader(io.StringIO(text, newline=""), delimiter=delimiter), start=1):
+            scanned += len(values)
+            if scanned > MAX_SHEET_CELLS:
+                raise Unreadable("too_large")
+            cells = [(column, _cell(value.strip())) for column, value in enumerate(values) if _cell(value.strip())]
+            if cells:
+                rows.append((number, cells))
+    except csv.Error as exc:
+        raise Unreadable("not_text") from exc
+    if not rows:
+        raise Unreadable("not_text")
+    first = rows[0][1]
+    if len(rows) > 1 and not any(_is_number(value) for _, value in first):
+        header = dict(first)
+        lines = ["Columns: " + " | ".join(header.values())]
+        for number, cells in rows[1:]:
+            parts = [f"{header[column]}: {value}" if column in header else value for column, value in cells]
+            lines.append(f"Row {number} | " + " | ".join(parts))
+    else:
+        lines = _sheet_lines(rows)
+    return "\n".join([f"## Sheet: {CSV_SHEET}", *lines]) + "\n"
+
+
+def _delimiter(sample: str) -> str:
+    try:
+        return csv.Sniffer().sniff(sample, delimiters=",;\t|").delimiter
+    except csv.Error:
+        return ","
 
 
 # --- HTML --------------------------------------------------------------------------

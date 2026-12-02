@@ -29,7 +29,8 @@ from .document_text import EXTRACTED_EXTENSIONS, MAX_DOCUMENT_BYTES, DocumentTex
 from .semantic import EmbeddingUnavailableError, OllamaPassageEmbedder
 from .table_rows import row_matches
 
-TEXT_EXTENSIONS = frozenset({".csv", ".json", ".md", ".rst", ".txt", ".yaml", ".yml"})
+# .csv and .tsv are extracted as labelled table rows (see document_text).
+TEXT_EXTENSIONS = frozenset({".json", ".md", ".rst", ".txt", ".yaml", ".yml"})
 # Text files plus documents whose text is extracted (PDF when pypdf is installed, Word).
 DEFAULT_ALLOWED_EXTENSIONS = TEXT_EXTENSIONS | EXTRACTED_EXTENSIONS
 DEFAULT_SENSITIVE_NAMES = frozenset(
