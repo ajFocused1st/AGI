@@ -52,7 +52,9 @@ _DOCUMENT_ARITHMETIC = re.compile(
 # It tells a small story (someone had, bought, lost ...), asks how many or how much, and
 # names no records, so the calculator answers it and no document search is needed.
 _STORY_ACTION = re.compile(
-    r"\b((?i:i|we|you|he|she|they)|[A-Z][a-z]+)\s+(?:also\s+|then\s+)?"
+    # Who: a pronoun, a name ("Sam"), or a described person ("a farmer", "my sister").
+    r"\b((?i:i|we|you|he|she|they)|[A-Z][a-z]+|(?i:a|an|the|my|his|her|their|your)\s+[a-z]+)"
+    r"\s+(?:also\s+|then\s+)?"
     r"(had|has|have|bought|buys|got|gets|"
     r"ate|eats|gave|gives|sold|sells|lost|loses|found|picked|baked|made|owned|owns|started with|"
     r"spent|spends|saved|saves|earned|earns|paid|pays|collected|caught|planted|read|ran|walked)\b",

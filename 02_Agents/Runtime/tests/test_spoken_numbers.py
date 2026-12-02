@@ -37,6 +37,8 @@ class SpokenNumberTests(unittest.TestCase):
         for goal in (
             "I had 4 ducks and two of the ducks were eaten by an alligator. One duck drowned. How many ducks were left?",
             "Sam bought 3 apples and ate one. How many apples does Sam have?",
+            "A farmer has 17 sheep. All but 9 run away. How many sheep are left?",
+            "My sister baked 24 cookies and gave 10 away. How many does she have?",
         ):
             self.assertEqual(infer_task_requirements(goal, TOOLS).required_capabilities, ["calculator"], goal)
 
@@ -45,6 +47,7 @@ class SpokenNumberTests(unittest.TestCase):
             "We had 54 units in stock and sold 20. How many are left?",
             "How many staff did the Harbor Line have in 2024 and 2025?",
             "Dana had 2 meetings in 2024. How many did she have?",
+            "The Morrow Bell has 62 seats. How many seats does the Quiet Heron have?",
         ):
             self.assertIn("read_only_file_search", infer_task_requirements(goal, TOOLS).required_capabilities, goal)
 
