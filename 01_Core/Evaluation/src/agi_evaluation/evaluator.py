@@ -515,6 +515,7 @@ class RuleBasedEvaluator:
         novel_unsupported = bool(novel) and len(novel_supported) < (len(novel) + 1) // 2
         misattributed = misattributed_works(_strip_rendered_citations(answer_body), evidence)
         misplaced = misplaced_citations(goal, answer_body, evidence, citations)
+        disputed = disputed_quotes(answer_body, evidence)
         if (
             len(supported) < minimum_overlap
             or missing_entities
@@ -522,12 +523,15 @@ class RuleBasedEvaluator:
             or novel_unsupported
             or misattributed
             or misplaced
+            or disputed
         ):
             details = [
                 f"supported concrete terms: {len(supported)}/{len(answer_tokens)}",
             ]
             if misattributed:
                 details.append("credited to someone its source does not name: " + "; ".join(misattributed))
+            if disputed:
+                details.append("a source doubts a quotation the answer vouches for: " + "; ".join(disputed[:2]))
             if misplaced:
                 details.append("a citation does not mention its sentence's facts: " + "; ".join(misplaced[:3]))
             if novel_unsupported:
@@ -968,6 +972,75 @@ def misattributed_works(answer: str, evidence: Sequence[EvidenceReference]) -> l
             if holding and not any(surname in _work_text(item) for item in holding):
                 problems.append(f"'{title.strip()}' credited to {person}")
     return list(dict.fromkeys(problems))
+
+
+# What a source says right beside a quotation when it doubts who said it.
+_DOUBTS_QUOTE = re.compile(
+    r"\b(doubtful|dubious|spurious|apocryphal|misattribut\w*|falsely attributed|wrongly attributed|"
+    r"never said|did not say|didn't say|not said by|no (?:reliable |primary |known |verified )?source|"
+    r"unsourced|unverified|fabricat\w+|bolted on|probably not|disputed|not (?:actually )?his)\b",
+    re.IGNORECASE,
+)
+# Calaprice's heading "Probably [not by Einstein]" directly before a quotation.
+_PROBABLY_BEFORE = re.compile(r"\bprobably\s*$")
+# A sentence about the quotation itself, not about something else it affirms.
+_ABOUT_QUOTE = re.compile(r"\b(quote|quotation|line|saying|attribution|attributed|words|said|it)\b", re.IGNORECASE)
+# What an answer says when it vouches for a quotation.
+_AFFIRMS_QUOTE = re.compile(
+    r"\b(confirm\w*|genuine|authentic|actually said|really said|did say|indeed said|verified|"
+    r"well documented|attribution is correct|is correct|originat\w+ from|comes from)\b",
+    re.IGNORECASE,
+)
+_DENIES = re.compile(
+    r"\b(not|no|never|doubt\w*|unlikely|cannot|can't|isn't|wasn't|disputed|misattribut\w*|spurious)\b",
+    re.IGNORECASE,
+)
+_ANSWER_QUOTE = re.compile(r"(?<!\w)[\"'‘“]((?:[^\"'‘’“”]|(?<=\w)['’](?=\w)){12,300}?)[\"'’”](?!\w)")
+
+
+def _plain_words(text: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", text.casefold()))
+
+
+def disputed_quotes(answer: str, evidence: Sequence[EvidenceReference]) -> list[str]:
+    """Quotations the answer vouches for that a retrieved source, right beside them, doubts.
+
+    "Web search confirms he said 'Logic will get you from A to B'" passes every word and
+    number check when the cited page reads "Why it's doubtful: no source before the
+    1990s ... Logic will get you from A to B": the words match, the stance does not. A
+    source doubts a quotation when a doubt word ("spurious", "misattributed", "no
+    source", "probably") stands within a short reach of it. The answer vouches for it
+    when a sentence affirms ("confirms", "genuine", "actually said") without denying.
+    Saying the source's doubt ("it is probably not his") is not vouching.
+    """
+
+    plain = _strip_rendered_citations(answer)
+    sentences = re.split(r"(?<=[.!?])(?<!\s[A-Z]\.)\s+", " ".join(plain.split()))
+    vouched = [
+        s for s in sentences
+        if _AFFIRMS_QUOTE.search(s) and _ABOUT_QUOTE.search(s) and not _DENIES.search(s)
+    ]
+    if not vouched:
+        return []
+    problems: list[str] = []
+    for quote in dict.fromkeys(_ANSWER_QUOTE.findall(plain)):
+        words = _plain_words(quote).split()
+        if len(words) < 4:
+            continue
+        key = " ".join(words[:5])
+        for item in evidence:
+            text = item.excerpt or ""
+            flat = _plain_words(text)
+            at = flat.find(key)
+            if at < 0:
+                continue
+            window = flat[max(0, at - 220) : at + len(key) + 120]
+            doubt = _DOUBTS_QUOTE.search(window) or _PROBABLY_BEFORE.search(flat[max(0, at - 25) : at])
+            if doubt:
+                where = item.locator or item.source_path
+                problems.append(f"'{quote.strip()[:60]}' is affirmed, but {where} says '{doubt.group(0).strip()}' beside it")
+                break
+    return problems
 
 
 _CITATION_GROUP = re.compile(r"(?:\s*\[[^\]\n]+\])+")

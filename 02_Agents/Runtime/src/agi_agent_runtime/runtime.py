@@ -224,7 +224,12 @@ def _answer_names_from_documents(state: Any, goal: str) -> list[str]:
                 if not name or name.casefold() in asked:
                     continue
             names.append(name)
-    return list(dict.fromkeys(names))[:2]
+    unique: list[str] = []
+    for name in dict.fromkeys(names):
+        # "Einstein" after "Albert Einstein" adds nothing to a search.
+        if not any(name.casefold() in kept.casefold() for kept in unique):
+            unique.append(name)
+    return unique[:2]
 
 
 _FOLLOW_UP_ROUNDS = {
@@ -3123,7 +3128,8 @@ class AgentRuntime:
                 item = evidence_by_id.get(evidence_id)
                 if item is not None:
                     labels.append(f"{item.source_path} ({item.locator or 'source'})")
-            suffix = " " + " ".join(f"[{label}]" for label in labels) if labels else ""
+            # Two passages from the same page share a label; it is shown once.
+            suffix = " " + " ".join(f"[{label}]" for label in dict.fromkeys(labels)) if labels else ""
             sections.append(claim.text + suffix)
         if draft.uncertainty:
             sections.append(draft.uncertainty)
