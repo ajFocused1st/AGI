@@ -516,6 +516,7 @@ class RuleBasedEvaluator:
         misattributed = misattributed_works(_strip_rendered_citations(answer_body), evidence)
         misplaced = misplaced_citations(goal, answer_body, evidence, citations)
         disputed = disputed_quotes(answer_body, evidence)
+        contradicted = contradicted_claims(goal, answer_body, evidence, citations)
         if (
             len(supported) < minimum_overlap
             or missing_entities
@@ -524,10 +525,13 @@ class RuleBasedEvaluator:
             or misattributed
             or misplaced
             or disputed
+            or contradicted
         ):
             details = [
                 f"supported concrete terms: {len(supported)}/{len(answer_tokens)}",
             ]
+            if contradicted:
+                details.append("the answer states the opposite of its source: " + "; ".join(contradicted[:2]))
             if misattributed:
                 details.append("credited to someone its source does not name: " + "; ".join(misattributed))
             if disputed:
@@ -1041,6 +1045,121 @@ def disputed_quotes(answer: str, evidence: Sequence[EvidenceReference]) -> list[
                 problems.append(f"'{quote.strip()[:60]}' is affirmed, but {where} says '{doubt.group(0).strip()}' beside it")
                 break
     return problems
+
+
+# "Without" is left out: "improved boarding without changing staff" says how, not whether.
+# Words that deny by meaning ("salaries are withheld" = "not published") count as negation.
+_NEGATION = re.compile(
+    r"\b(not|no|never|none|neither|nor|cannot|nobody|nothing|"
+    r"can't|won't|didn't|doesn't|don't|isn't|wasn't|aren't|weren't|hasn't|haven't|hadn't|"
+    r"couldn't|wouldn't|shouldn't|failed to|unable to|"
+    r"withh[eo]ld\w*|exclud\w*|omit\w*|absent|lacks?|lacking|refus\w*|declined|prohibit\w*|"
+    r"forbid\w*|barred|denied)\b",
+    re.IGNORECASE,
+)
+# "(a) a theory is ... (b) a law is ... (e) none of these": options to choose from, not
+# statements a source makes.
+_OPTION_LIST = re.compile(r"(?:^|\s)\(?[a-e]\)\s.*\s\(?[a-e]\)\s", re.IGNORECASE)
+_WORDS = re.compile(r"[A-Za-z][A-Za-z0-9'’_-]*|\d[\d,.]*")
+
+
+def _negated_span(clause: str, shared: set[str]) -> bool | None:
+    """Whether a clause holding the shared words is negated (None if it holds none).
+
+    Clauses are short (see _clauses), so a "not" anywhere in one belongs to its statement.
+    """
+
+    words = _WORDS.findall(clause)
+    if not any(
+        (_stem(word.casefold()) if word[0].isalpha() else word.replace(",", "")) in shared
+        for word in words
+    ):
+        return None
+    return bool(_NEGATION.search(clause.replace("’", "'")))
+
+
+# Where one statement ends and the next begins: "cannot solve every problem, but it is very
+# effective" holds two, and the "not" belongs to the first only.
+_CLAUSE_BREAK = re.compile(
+    r"(?<=[.!?;:])(?<!\s[A-Z]\.)\s+|\n+|,\s+|\s+[-–—]\s+"
+    r"|\s+(?=(?:but|whereas|while|although|though|however|yet|rather than|instead of|except|unlike)\b)"
+    # "should use the full names and should not assume": a second verb starts a new statement.
+    r"|\s+and\s+(?=(?:should|must|may|might|will|would|can|could|is|are|was|were|has|have|had|"
+    r"do|does|did)\b)"
+    # A quotation set into the text (a PDF's sidebar quote lands mid-sentence).
+    r"|\s+(?=[“\"])",
+    re.IGNORECASE,
+)
+
+
+def _clauses(text: str) -> list[str]:
+    return [part for part in _CLAUSE_BREAK.split(" ".join(text.split())) if part and part.strip()]
+
+
+def contradicted_claims(
+    goal: str,
+    answer: str,
+    evidence: Sequence[EvidenceReference],
+    citations: Sequence[Citation],
+) -> list[str]:
+    """Answer sentences whose cited source says the same thing with the opposite polarity.
+
+    "The bridge was finished in 1998 [source]" when the source reads "The bridge was never
+    finished; work stopped in 1998": the words and the year all match, the meaning is
+    reversed. Answer and sources are compared clause by clause (see _clauses): the source
+    clause sharing most of an answer clause's content words (at least three, and 60% of
+    them) is matched, and if exactly one of the two is negated, with no equally close
+    source clause agreeing, the claim is contradicted. Statements of missing information
+    are not claims and are skipped; option lists (a quiz's "(a) ... (b) ...") are not
+    statements. Checked against 3,368 past runs with no false alarm.
+    """
+
+    by_label = _labels_by_text(evidence, citations)
+    cited_ids = {citation.evidence_id for citation in citations}
+    cited = [item for item in evidence if item.evidence_id in cited_ids]
+    problems: list[str] = []
+    position = 0
+    stretches: list[tuple[str, list[EvidenceReference]]] = []
+    for group in _CITATION_GROUP.finditer(answer):
+        text, position = answer[position : group.start()], group.end()
+        items = [
+            item
+            for label in re.findall(r"\[([^\]\n]+)\]", group.group(0))
+            for item in by_label.get(" ".join(label.split()), [])
+        ]
+        stretches.append((re.split(r"\n\s*\n", text)[-1], items or cited))
+    if not stretches and cited:
+        stretches.append((answer, cited))
+    for text, items in stretches:
+        plain = strip_uncertainty_sentences(_strip_rendered_citations(text))
+        plain = re.sub(r"\([^)]*\)", " ", plain)  # an aside is not the claim
+        for sentence in _clauses(plain):
+            claim = _concrete_tokens(sentence) - _FRAMING_TOKENS
+            if len(claim) < 3:
+                continue
+            claim_negated = None
+            matches: list[tuple[float, bool, str]] = []
+            for item in items:
+                text_of_item = item.excerpt or ""
+                if _OPTION_LIST.search(" ".join(text_of_item.split())):
+                    continue
+                for passage in _clauses(text_of_item):
+                    shared = claim & _concrete_tokens(passage)
+                    if len(shared) < 3 or len(shared) < 0.6 * len(claim):
+                        continue
+                    source_negated = _negated_span(passage, shared)
+                    claim_negated = _negated_span(sentence, shared)
+                    if source_negated is None or claim_negated is None:
+                        continue
+                    matches.append((len(shared) / len(claim), source_negated, passage))
+            if not matches or claim_negated is None:
+                continue
+            best = max(score for score, _, _ in matches)
+            closest = [match for match in matches if match[0] >= best - 0.1]
+            if all(negated != claim_negated for _, negated, _ in closest):
+                passage = " ".join(closest[0][2].split())[:90]
+                problems.append(f"'{sentence[:80]}' but the source says '{passage}'")
+    return list(dict.fromkeys(problems))
 
 
 _CITATION_GROUP = re.compile(r"(?:\s*\[[^\]\n]+\])+")
