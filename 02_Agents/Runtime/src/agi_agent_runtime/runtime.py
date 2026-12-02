@@ -71,6 +71,7 @@ from .routing import ReasoningTier, RoutingPolicy, get_routing_policy
 from .tool_arguments import redact_arguments, validate_tool_arguments
 from .run_store import AtomicJsonRunStore
 from .spoken_numbers import digits_for_number_words
+from .requirement_defaults import is_word_problem
 
 
 HOST_RETRIEVAL_TOOL = "read_only_file_search"
@@ -233,6 +234,17 @@ class AgentRuntime:
         """The plugged-in model, for host steps outside a run (e.g. resolving follow-ups)."""
 
         return self._model
+
+    def _thinking(self, request: AgentRequest) -> dict[str, Any]:
+        """Ask the model to reason while planning a word problem, even on tiers that do not
+        think by default: a wrong reading ("all but 9 run away" as 17 - 9) passes every
+        arithmetic check, so choosing the calculation needs the extra care. Only the plan
+        thinks: the answer just reports the calculator's result, and thinking there used up
+        the reply budget and cut the answer off. Adapters that cannot think ignore this."""
+
+        if self._routing_policy.native_thinking or not is_word_problem(request.goal):
+            return {}
+        return {"think": True}
 
     def _reply_limit(self, step_limit: int) -> int:
         if self._max_output_tokens is None:
@@ -1756,6 +1768,7 @@ class AgentRuntime:
             metadata={
                 "phase": "plan_correction" if correction is not None else "plan",
                 "run_id": str(run_id),
+                **self._thinking(request),
             },
         )
         phase = "plan_correction" if correction is not None else "plan"

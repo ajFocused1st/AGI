@@ -126,6 +126,15 @@ class OllamaAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("format", payload)
         self.assertEqual(len(payload["messages"]), 1)
 
+    async def test_one_request_may_ask_for_thinking(self) -> None:
+        transport = FakeTransport([response("42"), response("42")])
+        adapter = OllamaAdapter(config(think=False), transport=transport)
+        thinking = request_for().model_copy(update={"metadata": {"phase": "answer", "think": True}})
+        await adapter.generate(thinking)
+        await adapter.generate(request_for())
+        self.assertIs(transport.calls[0]["payload"]["think"], True)
+        self.assertIs(transport.calls[1]["payload"]["think"], False)
+
     async def test_new_resource_settings_do_not_change_existing_defaults(self) -> None:
         transport = FakeTransport([response("42")])
         await OllamaAdapter(config(), transport=transport).generate(request_for())

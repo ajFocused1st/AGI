@@ -98,6 +98,12 @@ _MUTATION_VERBS = {
 }
 
 
+def is_word_problem(goal: str) -> bool:
+    """A story that carries its own numbers ("A farmer has 17 sheep ... how many are left?")."""
+
+    return _is_word_problem(spoken_arithmetic(goal))
+
+
 def infer_task_requirements(goal: str, allowed_tools: Collection[str]) -> TaskRequirements:
     allowed = set(allowed_tools)
     forbidden = sorted(

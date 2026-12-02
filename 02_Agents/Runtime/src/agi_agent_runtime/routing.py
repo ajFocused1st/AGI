@@ -98,9 +98,11 @@ DEFAULT_ROUTING_POLICIES = MappingProxyType(
             budget=BudgetPolicy(
                 max_model_calls=6,
                 max_tool_calls=6,
-                max_input_tokens=16_384,
+                # As much reading room as STANDARD (spreadsheet rows fill prompts fast), plus
+                # its larger reply budget for thinking and critique.
+                max_input_tokens=32_768,
                 max_output_tokens=4096,
-                max_total_tokens=24_576,
+                max_total_tokens=36_864,
                 max_wallclock_seconds=300.0,
             ),
             allow_tools=True,

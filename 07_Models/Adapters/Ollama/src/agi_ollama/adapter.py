@@ -237,6 +237,10 @@ class OllamaAdapter(BaseModelAdapter):
         }
         if self._config.think is not None:
             payload["think"] = self._config.think
+        # A single request may ask for thinking (e.g. a word problem on a tier that does
+        # not think by default); the request's choice wins over the connection's.
+        if isinstance(request.metadata.get("think"), bool):
+            payload["think"] = request.metadata["think"]
         if request.response_schema is not None:
             _schema_validator(request.response_schema)
             payload["format"] = (
