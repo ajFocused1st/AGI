@@ -73,6 +73,14 @@ from .run_store import AtomicJsonRunStore
 
 
 HOST_RETRIEVAL_TOOL = "read_only_file_search"
+TABLE_TOOL = "table_calculate"
+# Questions whose answer is an extreme or an average over table rows: a search shows only
+# a few rows, so the exact value must come from table_calculate over the whole sheet.
+_ASKS_FOR_TABLE_EXTREME = re.compile(
+    r"\b(highest|lowest|largest|smallest|biggest|greatest|maximum|minimum|most expensive|"
+    r"least expensive|cheapest|average|mean (value|of))\b",
+    re.IGNORECASE,
+)
 # The public web: used when the documents do not answer, or when the question asks for it.
 WEB_SEARCH_TOOL = "web_search"
 _ASKS_FOR_WEB = re.compile(
@@ -772,6 +780,17 @@ class AgentRuntime:
                 gaps.append(f"no evidence mentions {subject}")
         # e.g. a calculation whose operands only become known from retrieved evidence.
         succeeded = {result.tool_name for result in state.tool_results if result.success}
+        if (
+            TABLE_TOOL not in succeeded
+            and TABLE_TOOL in self._allowed_capabilities(state)
+            and _ASKS_FOR_TABLE_EXTREME.search(state.request.goal)
+            and any(str(item.locator or "").startswith("sheet ") for item in state.evidence)
+        ):
+            gaps.append(
+                "the question asks for a highest, lowest or average value over table rows, but "
+                "the evidence holds only some rows; use table_calculate (max, min or average) on "
+                "the spreadsheet in readable_documents"
+            )
         for capability in state.requirements.required_capabilities:
             if capability in self._allowed_capabilities(state) and not capability_met(capability, succeeded):
                 gaps.append(f"required capability {capability} has not produced a result yet")
