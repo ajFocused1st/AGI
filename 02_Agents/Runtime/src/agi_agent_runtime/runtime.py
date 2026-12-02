@@ -74,6 +74,13 @@ from .run_store import AtomicJsonRunStore
 
 HOST_RETRIEVAL_TOOL = "read_only_file_search"
 TABLE_TOOL = "table_calculate"
+# "How many Brakes items are at Eastgate?" asks for a number of rows, not a sum of their
+# quantities; "how many units" is a sum and is left alone.
+_ASKS_FOR_ROW_COUNT = re.compile(
+    r"\bhow many\b(?:(?!\bunits?\b)[^.?!]){0,80}?"
+    r"\b(items?|item lines|lines|line items|products|entries|rows|skus|records|kinds|types|models)\b",
+    re.IGNORECASE,
+)
 # Verified findings from past runs, re-checked against their sources before use.
 MEMORY_TOOL = "memory_recall"
 # Questions whose answer is an extreme or an average over table rows: a search shows only
@@ -809,17 +816,20 @@ class AgentRuntime:
                 gaps.append(f"no evidence mentions {subject}")
         # e.g. a calculation whose operands only become known from retrieved evidence.
         succeeded = {result.tool_name for result in state.tool_results if result.success}
-        if (
-            TABLE_TOOL not in succeeded
-            and TABLE_TOOL in self._allowed_capabilities(state)
-            and _ASKS_FOR_TABLE_EXTREME.search(state.request.goal)
-            and any(str(item.locator or "").startswith("sheet ") for item in state.evidence)
-        ):
-            gaps.append(
-                "the question asks for a highest, lowest or average value over table rows, but "
-                "the evidence holds only some rows; use table_calculate (max, min or average) on "
-                "the spreadsheet in readable_documents"
-            )
+        table_rows_seen = any(str(item.locator or "").startswith("sheet ") for item in state.evidence)
+        if TABLE_TOOL not in succeeded and TABLE_TOOL in self._allowed_capabilities(state) and table_rows_seen:
+            if _ASKS_FOR_TABLE_EXTREME.search(state.request.goal):
+                gaps.append(
+                    "the question asks for a highest, lowest or average value over table rows, but "
+                    "the evidence holds only some rows; use table_calculate (max, min or average) on "
+                    "the spreadsheet in readable_documents"
+                )
+            elif _ASKS_FOR_ROW_COUNT.search(state.request.goal):
+                gaps.append(
+                    "the question asks how many items (rows) match, not how many units they hold; "
+                    "use table_calculate with operation count and the question's filters in where, "
+                    "on the spreadsheet in readable_documents"
+                )
         for capability in state.requirements.required_capabilities:
             if capability in self._allowed_capabilities(state) and not capability_met(capability, succeeded):
                 gaps.append(f"required capability {capability} has not produced a result yet")

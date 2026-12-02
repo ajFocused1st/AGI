@@ -108,6 +108,44 @@ class TableExtremeTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(table_results and table_results[0].success)
         self.assertEqual(table_results[0].output["value"], 3183)
 
+    async def test_how_many_items_is_counted_not_summed(self) -> None:
+        record, phases = await self.run_case(
+            [
+                plan({"tool_name": SEARCH, "arguments": {"query": "Region 1 tanks"}}),
+                reply(
+                    {
+                        "tool_calls": [
+                            {
+                                "tool_name": TABLE,
+                                "arguments": {
+                                    "root_label": "documents1",
+                                    "relative_path": "tanks.csv",
+                                    "operation": "count",
+                                    "column": "Tank Code",
+                                    "where": {"Region": ["Region 1"]},
+                                },
+                            }
+                        ]
+                    }
+                ),
+                reply({"answer": "There are 15 tank items in Region 1."}),
+            ],
+            "How many tank items are in Region 1?",
+        )
+        self.assertEqual(phases, ["plan", "observe", "answer"])
+        table = next(result for result in record.tool_results if result.tool_name == TABLE)
+        self.assertEqual(table.output["value"], 15)
+
+    async def test_how_many_units_needs_no_count(self) -> None:
+        _, phases = await self.run_case(
+            [
+                plan({"tool_name": SEARCH, "arguments": {"query": "T-12 capacity"}}),
+                reply({"answer": "Tank T-12 holds 1444 litres."}),
+            ],
+            "How many litre units does tank T-12 hold?",
+        )
+        self.assertEqual(phases, ["plan", "answer"])
+
     async def test_a_single_row_lookup_needs_no_extra_step(self) -> None:
         _, phases = await self.run_case(
             [

@@ -95,6 +95,24 @@ class CsvToolTests(unittest.TestCase):
         )
         self.assertEqual(out.value, 240)
 
+    def test_counting_by_a_text_column_counts_the_rows(self) -> None:
+        tool = TableCalculate(self.reader)
+        out = asyncio.run(
+            tool.run(
+                TableCalculateInput.model_validate(
+                    {
+                        "root_label": "documents1",
+                        "relative_path": "stock.csv",
+                        "operation": "count",
+                        "column": "Code",
+                        "where": {"Site": ["North"]},
+                    }
+                )
+            )
+        )
+        self.assertEqual(out.value, 3)
+        self.assertIn("Count = 3", out.summary)
+
     def test_a_search_passage_from_a_csv_says_what_each_value_is(self) -> None:
         registry = ToolRegistry()
         registry.register(ReadOnlyFileSearch(ReadOnlyFileSearchConfig(roots=self.roots)))

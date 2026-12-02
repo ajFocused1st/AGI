@@ -255,8 +255,14 @@ class TableCalculate(BaseTool[TableCalculateInput, TableCalculateOutput]):
 
         value: int | float | None
         extreme: list[TableRow] = []
+        counted = rows
+        if operation == TableOperation.COUNT and column is not None:
+            # A count is of rows with a value in the column, text or number ("Item Code"),
+            # so counting items by their name or code column does not come out as 0.
+            counted = [row for row in rows if all(row.cells.get(factor, "").strip() for factor in factors)]
+            without = [row.row_number for row in rows if row not in counted]
         if operation == TableOperation.COUNT:
-            value = len(rows) if column is None else len(numbers)
+            value = len(counted)
         elif not numbers:
             value = None
         elif operation == TableOperation.SUM:
@@ -269,7 +275,11 @@ class TableCalculate(BaseTool[TableCalculateInput, TableCalculateOutput]):
             value = _tidy(best)
             extreme = [row for row, number in numbers if number == best]
 
-        used = [row for row, _ in numbers] if column is not None else rows
+        used = (
+            counted
+            if operation == TableOperation.COUNT
+            else [row for row, _ in numbers] if column is not None else rows
+        )
         left_out = [row.row_number for row in totals]
         summary = self._summary(table.sheet, operation, column, shown_filters, value, used, without, extreme, left_out)
         location = None
@@ -338,7 +348,7 @@ class TableCalculate(BaseTool[TableCalculateInput, TableCalculateOutput]):
         rows = f" (row{'s' if len(used) != 1 else ''} {listed}{more})" if used else ""
         result = "no numeric values" if value is None else f"{value:,}"
         if operation == TableOperation.COUNT:
-            text = f"{count} in {scope}" + (f" have a number in {column}" if column else "") + rows
+            text = f"{count} in {scope}" + (f" have a value in {column}" if column else "") + rows
             text = f"Count = {value}: {text}"
         elif operation in (TableOperation.MIN, TableOperation.MAX):
             word = "Highest" if operation == TableOperation.MAX else "Lowest"
