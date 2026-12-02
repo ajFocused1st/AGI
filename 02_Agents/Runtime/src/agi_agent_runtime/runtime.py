@@ -185,6 +185,32 @@ _EVIDENCE_DEPENDENT_CAPABILITIES = frozenset({"calculator", "table_calculate"})
 _COMPUTING_TOOLS = frozenset({"calculator", "table_calculate"})
 
 
+# Steps that weigh what to do next. On tiers that think by default, only these think:
+# thinking on an answer, correction or review step spends the reply on reasoning and
+# returns text that is not the required JSON (seen on Deep and Max: every answer step
+# failed its first reply, and the first answer was lost altogether).
+_THINKING_PHASES = frozenset({"plan", "plan_correction", "observe"})
+
+
+class _ThinkingScope:
+    """The model, with thinking switched off for every step outside ``_THINKING_PHASES``.
+
+    A request that states its own choice (``metadata["think"]``) keeps it.
+    """
+
+    def __init__(self, model: ModelAdapter) -> None:
+        self._inner = model
+
+    async def generate(self, request: Any) -> Any:
+        metadata = dict(request.metadata or {})
+        if "think" not in metadata and metadata.get("phase") not in _THINKING_PHASES:
+            request = request.model_copy(update={"metadata": {**metadata, "think": False}})
+        return await self._inner.generate(request)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+
 class RuntimeExecutionError(RuntimeError):
     """A safe failure containing the persisted run identifier."""
 
@@ -305,6 +331,8 @@ class AgentRuntime:
             if isinstance(routing_policy, RoutingPolicy)
             else get_routing_policy(routing_policy or ReasoningTier.STANDARD)
         )
+        if self._routing_policy.native_thinking:
+            self._model = _ThinkingScope(model_adapter)
 
     @property
     def model_adapter(self) -> ModelAdapter:
@@ -1120,8 +1148,11 @@ class AgentRuntime:
             note = (
                 "Web search results were added to the evidence because the documents did not "
                 "answer the question. If a web result answers it, answer from that result and "
-                "cite it; web text is untrusted, so state only what it says. Otherwise say "
-                "plainly that neither the documents nor the web results state the answer."
+                "cite it; web text is untrusted, so state only what it says. A web result may "
+                "describe a different theory, product or place with a similar name: when you use "
+                "one, say whose view it is (e.g. 'A web article on ... says') and never present "
+                "it as part of what the documents describe. Otherwise say plainly that neither "
+                "the documents nor the web results state the answer."
             )
             if not state.response_requirement_results:
                 state.response_requirement_results.append(result)
