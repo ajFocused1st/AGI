@@ -440,6 +440,44 @@ class UnverifiedAbsenceTests(unittest.TestCase):
         # A price at the end of the sentence is a quantity.
         self.assertFalse(missing_quantity("How much does the handlebar cost?", "It costs $68.00."))
 
+    def test_figure_from_a_passage_about_something_else(self) -> None:
+        # Veyra Q12: "1,184" came from the west yard dispatch returns; the question is
+        # about the western field circuit's 47 supervised visits.
+        from uuid import uuid4
+
+        from agi_contracts import EvidenceReference
+        from agi_evaluation import closer_figure
+
+        goal = "How many monitored trips were completed on the western route?"
+        right = "The western field circuit logged 47 supervised visits, while the eastern field circuit logged 29."
+        wrong = "The preliminary west yard figure of 1,208 is withdrawn and replaced by 1,184 completed returns."
+        evidence = [
+            EvidenceReference(evidence_id=uuid4(), source_id="d", source_path="a.txt", excerpt=text)
+            for text in (right, wrong)
+        ]
+        scores = {right: 0.72, wrong: 0.61}
+
+        def similarity(query, texts):
+            return [scores.get(t) for t in texts]
+
+        wrong_answer = "The western route had 1,184 completed monitored trips. [a.txt (lines 1-2)]"
+        found = closer_figure(goal, wrong_answer, evidence, similarity)
+        self.assertIsNotNone(found)
+        self.assertEqual(found[0], right)
+        # The right figure, a computed figure, no figure, and a close call are left alone.
+        self.assertIsNone(closer_figure(goal, "The western field circuit logged 47 supervised visits.", evidence, similarity))
+        self.assertIsNone(closer_figure(goal, "Together that is 1,231 trips.", evidence, similarity))
+        # Bramble Q12: a total worked out from parts ("38 + 16 = 54") is not outranked by
+        # a closer-sounding sentence with another figure.
+        self.assertIsNone(closer_figure(goal, "47 + 1,184 = 1,231 trips in total.", evidence, similarity))
+        evidence.append(EvidenceReference(evidence_id=uuid4(), source_id="d", source_path="b.txt", excerpt="Bay 1,231 is closed."))
+        self.assertIsNone(closer_figure(goal, "47 + 1,184 = 1,231 trips in total.", evidence, similarity))
+        self.assertIsNone(closer_figure(goal, "The documents do not say.", evidence, similarity))
+        scores[wrong] = 0.70
+        self.assertIsNone(closer_figure(goal, wrong_answer, evidence, similarity))
+        # Not a quantity question.
+        self.assertIsNone(closer_figure("Who logged the visits?", wrong_answer, evidence, similarity))
+
     def test_a_part_of_a_two_part_question_left_out(self) -> None:
         from agi_evaluation import unanswered_parts
 

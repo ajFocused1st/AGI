@@ -144,9 +144,10 @@ def build_engine(
     )
     # PDF and Word text is extracted once and cached by file hash, outside the workspace.
     extractor = DocumentTextExtractor(cache_dir=settings.runtime_root / "cache" / "documents")
+    embedder = _embedder(settings)
     search = ReadOnlyFileSearch(
         ReadOnlyFileSearchConfig(roots=document_roots),
-        embedder=_embedder(settings),
+        embedder=embedder,
         extractor=extractor,
     )
     try:
@@ -205,6 +206,8 @@ def build_engine(
         host_plan_search_questions=settings.planning.host_plan_search_questions,
         compose_calculations=settings.planning.compose_calculations,
         try_alternatives=settings.planning.try_alternatives,
+        # The search's embedding model also checks that a figure fits the question.
+        similarity=embedder.transient_similarities if embedder is not None else None,
         # Only Ollama's window is set by this config; RunPod's is the server's own.
         context_tokens=settings.ollama.context_tokens if settings.model_provider == "ollama" else None,
         # The configured values are the ones used: no step sends a larger reply limit

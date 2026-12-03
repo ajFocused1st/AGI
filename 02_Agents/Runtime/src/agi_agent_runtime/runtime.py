@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from datetime import UTC, datetime
@@ -47,6 +47,7 @@ from agi_contracts import (
 from agi_evaluation import (
     EvaluationExpectations,
     RuleBasedEvaluator,
+    closer_figure,
     contains_uncertainty_statement,
     drop_misplaced_citations,
     missing_quantity,
@@ -368,6 +369,7 @@ class AgentRuntime:
         tool_call_limits: Mapping[str, int] | None = None,
         compose_calculations: bool = False,
         try_alternatives: bool = False,
+        similarity: Callable[[str, Sequence[str]], Sequence[float | None]] | None = None,
     ) -> None:
         self._model = model_adapter
         self._tools = tool_executor
@@ -392,6 +394,10 @@ class AgentRuntime:
         # When True, an answer that failed its checks gets one more route (a wider reading,
         # a key-term search) before the passages fallback (see _alternative_attempt).
         self._try_alternatives = try_alternatives
+        # Meaning similarity of a question to short texts (an embedding model), used to
+        # notice a figure taken from a passage about something else (see _closer_figure).
+        # None turns that check off.
+        self._similarity = similarity
         self._routing_policy = (
             routing_policy
             if isinstance(routing_policy, RoutingPolicy)
@@ -1179,6 +1185,16 @@ class AgentRuntime:
             _model_telemetry("observe", model_response.raw_metadata),
         )
 
+    def _closer_figure(self, state: _RunState) -> tuple[str, float, float] | None:
+        """closer_figure for the current answer; None when similarity is off or fails."""
+
+        if self._similarity is None:
+            return None
+        try:
+            return closer_figure(state.request.goal, state.answer_text, state.evidence, self._similarity)
+        except Exception:  # an unreachable embedding model must not fail the run
+            return None
+
     async def _reask(
         self, state: _RunState, phase: str, note: str
     ) -> tuple[AnswerDraft | None, Any] | None:
@@ -1337,6 +1353,23 @@ class AgentRuntime:
                 if bridged is not None and bridged[1].valid:
                     draft, result = bridged
                     state.response_requirement_results[-1] = result
+        # (After any repair: the repaired answer is the one whose figure is checked.)
+        closer = self._closer_figure(state) if result.valid else None
+        if closer is not None and self._calls_left(state) >= 1:
+            # The figure came from a passage about something else that shares the
+            # question's words; another retrieved sentence fits the question better.
+            note = (
+                "Check that your figure is about exactly what the question asks. This retrieved "
+                f"sentence matches the question more closely than your source: \"{closer[0][:300]}\". "
+                "Documents often name the same thing in other words than the question: judge "
+                "each passage by what it means, not by shared words. A passage that only shares a word "
+                "with the question (a similar name or place) is about something else. Answer with "
+                "the figure from the passage whose meaning matches the question, say in its own "
+                "words what it counts, and cite it; if no passage matches, say so."
+            )
+            retried = await self._reask(state, "answer_closer", note)
+            if retried is not None:
+                draft, result = retried
         if (
             state.requirements.requires_grounding
             and (
@@ -2278,6 +2311,33 @@ class AgentRuntime:
                             score=0.0,
                             weight=0.0,
                             details="The question asks how many or how much; the answer gives no quantity.",
+                        ),
+                    ],
+                }
+            )
+        closer = (
+            self._closer_figure(state)
+            if evaluation.verdict == EvaluationVerdict.PASSED and asks_documents
+            else None
+        )
+        if closer is not None:
+            sentence, rival, behind = closer
+            evaluation = evaluation.model_copy(
+                update={
+                    "verdict": EvaluationVerdict.PARTIAL,
+                    "rule_based_checks": [
+                        *evaluation.rule_based_checks,
+                        RuleBasedCheck(
+                            name="figure_fits_question",
+                            passed=False,
+                            score=0.0,
+                            weight=0.0,
+                            details=(
+                                "A retrieved sentence with a different figure matches the question "
+                                f"more closely ({rival:.2f}) than any sentence behind the answer's "
+                                f"figure ({behind:.2f}); the figure may be about something else. "
+                                f"Sentence: {sentence[:200]}"
+                            ),
                         ),
                     ],
                 }

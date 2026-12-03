@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from decimal import Decimal, InvalidOperation
 from dataclasses import dataclass
 from typing import Self
@@ -1561,6 +1561,77 @@ def missing_quantity(goal: str, answer: str) -> bool:
         return False
     # Any digit is a quantity here ("costs $68.00." included).
     return not (re.search(r"\d", prose) or _NUMBER_WORD.search(prose) or _QUANTITY_WORDS.search(prose))
+
+
+# How much closer (cosine similarity to the question) a sentence with another figure must
+# be than the best sentence behind the answer's figure before the answer is doubted.
+CLOSER_FIGURE_MARGIN = 0.06
+
+
+def _figures(text: str) -> set[str]:
+    """Quantities a sentence states: multi-digit numbers and number words, not years or dates."""
+
+    text = _ISO_DATE.sub(" ", canonical_dates(text))
+    return {
+        value
+        for value in _numbers_for_support(text) | _word_numbers(text)
+        if not re.fullmatch(r"(19|20)\d\d", value)
+    }
+
+
+def closer_figure(
+    goal: str,
+    answer: str,
+    evidence: Sequence[EvidenceReference],
+    similarity: Callable[[str, Sequence[str]], Sequence[float | None]],
+) -> tuple[str, float, float] | None:
+    """A retrieved sentence that fits a "how many" question better than the answer's source.
+
+    "How many monitored trips were completed on the western route?" answered "1,184" from
+    "west yard dispatch returns ... 1,184 completed returns" borrows the question's words
+    for a figure about something else, while another retrieved sentence ("The western
+    field circuit logged 47 supervised visits") matches the question far more closely.
+    Word overlap cannot tell these apart; meaning similarity can. Returns that sentence
+    and both similarities when a sentence stating none of the answer's figures is clearly
+    closer to the question than every sentence stating one of them. Figures the answer
+    computed (no sentence states them) and answers without a figure are left alone.
+    """
+
+    if not _ASKS_FOR_QUANTITY.search(goal):
+        return None
+    prose = _strip_rendered_citations(answer)
+    stated = _figures(prose) - _figures(goal)
+    if not stated:
+        return None
+    behind: list[str] = []  # sentences stating a figure the answer gives
+    rivals: list[str] = []  # sentences stating only other figures
+    found: set[str] = set()
+    for item in evidence:
+        if _computed_by_host(item) or item.metadata.get("source_type", "document") not in {"document", "taught"}:
+            continue
+        for sentence in _SENTENCE_SPLIT.split(item.excerpt or ""):
+            figures = _figures(sentence) - _figures(goal)
+            if not figures:
+                continue
+            found |= figures
+            (behind if figures & stated else rivals).append(sentence.strip())
+    # A figure no passage states was worked out ("38 + 16 = 54"): the answer is a
+    # calculation over several sentences, which no single sentence can outrank.
+    if stated - found or not behind or not rivals:
+        return None
+    ordered = sorted(stated, key=float)
+    if any(_recomputed(n, [m for m in ordered if m != n]) for n in ordered):
+        return None  # "38 + 16 = 54" also when some passage happens to contain 54
+    sentences = list(dict.fromkeys(behind + rivals))
+    scores = dict(zip(sentences, similarity(goal, sentences)))
+    best_behind = max((scores[s] for s in behind if scores.get(s) is not None), default=None)
+    rival_scores = [(scores[s], s) for s in rivals if scores.get(s) is not None]
+    if best_behind is None or not rival_scores:
+        return None
+    best_rival, sentence = max(rival_scores)
+    if best_rival - best_behind < CLOSER_FIGURE_MARGIN:
+        return None
+    return sentence, best_rival, best_behind
 
 
 _QUESTION_WORD = r"(?:who|whom|whose|where|when|how many|how much|what|which|why)"

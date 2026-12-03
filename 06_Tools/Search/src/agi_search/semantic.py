@@ -83,6 +83,20 @@ class OllamaPassageEmbedder:
             for text in texts
         ]
 
+    def transient_similarities(self, query: str, texts: Sequence[str]) -> list[float]:
+        """Cosine similarity of the query to short texts, embedded once and not cached.
+
+        For one-off comparisons (an answer's sentences, a passage's sentences) that would
+        only bloat the passage cache: one request embeds the query and every text.
+        """
+
+        if not texts:
+            return []
+        vectors = self._embed(
+            [self._query_prefix + query, *(self._document_prefix + text for text in texts)]
+        )
+        return [_cosine(vectors[0], vector) for vector in vectors[1:]]
+
     # --- internals ------------------------------------------------------------------
 
     def _embed(self, inputs: list[str]) -> list[list[float]]:

@@ -213,6 +213,7 @@ class TolerantRuntimeTests(unittest.IsolatedAsyncioTestCase):
         goal: str,
         adapter: ScriptedModelAdapter | None = None,
         host_plan: bool = False,
+        similarity=None,
     ):
         adapter = adapter or ScriptedModelAdapter(replies)
         runtime = AgentRuntime(
@@ -222,6 +223,7 @@ class TolerantRuntimeTests(unittest.IsolatedAsyncioTestCase):
             run_store=AtomicJsonRunStore(Path(self._logs.name) / "logs"),
             enable_model_critique=False,
             host_plan_search_questions=host_plan,
+            similarity=similarity,
         )
         response = await runtime.run(
             AgentRequest(goal=goal, agent_profile_id="researcher"), self.profile, requirements=requirements
@@ -814,6 +816,67 @@ class TolerantRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(
             "answers_the_question", [c.name for c in record.evaluation.rule_based_checks if not c.passed]
         )
+
+    ROUTE_GOAL = "How many monitored trips were completed on the western route?"
+
+    def write_route_document(self) -> None:
+        (Path(self._documents.name) / "routes.md").write_text(
+            "# Routes\n\nThe western field circuit logged 47 supervised visits. "
+            "The west yard recorded 1,184 completed returns.\n",
+            encoding="utf-8",
+        )
+
+    @staticmethod
+    def route_similarity(query, texts):
+        # Stands in for the embedding model: the circuit sentence fits the question better.
+        return [0.72 if "47" in text else 0.61 for text in texts]
+
+    async def test_a_figure_from_a_passage_about_something_else_is_asked_again(self) -> None:
+        self.write_route_document()
+        record, adapter = await self.run_case(
+            [
+                plan({"tool_name": SEARCH, "arguments": {"query": "western route trips"}}),
+                reply({"answer": "The west yard recorded 1,184 completed returns."}),
+                reply({"answer": "The western field circuit logged 47 supervised visits."}),
+            ],
+            TaskRequirements(required_capabilities=[SEARCH]),
+            self.ROUTE_GOAL,
+            similarity=self.route_similarity,
+        )
+        closer_request = next(r for r in adapter.requests if r.metadata.get("phase") == "answer_closer")
+        self.assertIn("47 supervised visits", closer_request.messages[-1].content)
+        self.assertIn("47", record.response.answer)
+        self.assertEqual(record.evaluation.verdict.value, "passed")
+
+    async def test_a_figure_still_from_the_wrong_passage_is_partial(self) -> None:
+        self.write_route_document()
+        wrong = "The west yard recorded 1,184 completed returns."
+        record, _ = await self.run_case(
+            [
+                plan({"tool_name": SEARCH, "arguments": {"query": "western route trips"}}),
+                reply({"answer": wrong}),
+                reply({"answer": wrong}),
+            ],
+            TaskRequirements(required_capabilities=[SEARCH]),
+            self.ROUTE_GOAL,
+            similarity=self.route_similarity,
+        )
+        self.assertEqual(record.evaluation.verdict.value, "partial")
+        check = next(c for c in record.evaluation.rule_based_checks if c.name == "figure_fits_question")
+        self.assertIn("47 supervised visits", check.details)
+
+    async def test_no_similarity_model_leaves_the_figure_alone(self) -> None:
+        self.write_route_document()
+        record, adapter = await self.run_case(
+            [
+                plan({"tool_name": SEARCH, "arguments": {"query": "western route trips"}}),
+                reply({"answer": "The west yard recorded 1,184 completed returns."}),
+            ],
+            TaskRequirements(required_capabilities=[SEARCH]),
+            self.ROUTE_GOAL,
+        )
+        self.assertNotIn("answer_closer", [r.metadata.get("phase") for r in adapter.requests])
+        self.assertNotIn("figure_fits_question", [c.name for c in record.evaluation.rule_based_checks])
 
     def write_quote_document(self) -> None:
         (Path(self._documents.name) / "quote.md").write_text(
