@@ -1283,10 +1283,14 @@ class AgentRuntime:
         if (
             state.requirements.requires_grounding
             and (
-                draft is None
-                or draft.insufficient_evidence
-                or contains_uncertainty_statement(state.answer_text)
-                or not state.evidence
+                not state.evidence
+                # A reply that could not be read (draft None) says nothing about the
+                # documents: the correction round below asks again from the same evidence,
+                # rather than treating a garbled reply as a gap to fill from the web.
+                or (
+                    draft is not None
+                    and (draft.insufficient_evidence or contains_uncertainty_statement(state.answer_text))
+                )
             )
             and await self._web_fallback(state)
         ):

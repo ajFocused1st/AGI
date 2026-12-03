@@ -46,6 +46,15 @@ class FollowUpTests(unittest.IsolatedAsyncioTestCase):
         for question in ("Why?", "why not?", "What is the weather there?", "Why did they lower it?"):
             self.assertTrue(leans_on_context(question), question)
 
+    def test_he_or_they_in_a_question_that_names_someone_points_at_that_person(self) -> None:
+        for question in (
+            "In the video where Andrew Ng introduces the design patterns, what example does he use?",
+            "What did Mina Chen report, and why did she change her estimate?",
+        ):
+            self.assertFalse(leans_on_context(question), question)
+        for question in ("When was he born?", "What did they decide?", "Why did she resign?"):
+            self.assertTrue(leans_on_context(question), question)
+
     async def test_a_follow_up_is_rewritten_to_stand_alone(self) -> None:
         model = ScriptedRewriter({"question": "How many litres does the South tank hold?"})
         resolved = await resolve_follow_up(model, "m", EARLIER, "And the South tank?")

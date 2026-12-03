@@ -908,6 +908,12 @@ function setupComposer() {
   $("#composer").addEventListener("submit", (event) => {
     event.preventDefault();
     ask(input.value);
+    if (state.source) {
+      // The question is shown above the answer; an empty box takes the next one cleanly
+      // (pasting no longer lands beside the old text).
+      input.value = "";
+      grow();
+    }
   });
   $("#new-question").addEventListener("click", () => {
     if (state.source) return;

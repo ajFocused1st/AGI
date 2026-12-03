@@ -37,6 +37,16 @@ class AskedDetailTests(unittest.TestCase):
         self.assertIsNone(missing_asked_contact("What is the IP address range of the lab?", "It is not listed."))
         self.assertIsNone(missing_asked_contact("Who runs receiving?", "Dana Reyes."))
 
+    def test_a_clause_describing_a_noun_is_not_a_second_question(self) -> None:
+        for question in (
+            "In the video where Andrew Ng introduces the design patterns, what example does he use?",
+            "For the person who leads the audit, what is their job title?",
+            "In the year when the depot opened, what was its capacity?",
+        ):
+            self.assertEqual(unanswered_parts(question, "He uses a code-writing example."), [], question)
+        # A real second question is still checked.
+        self.assertEqual(unanswered_parts("Who said it and where was he from?", "Albert Einstein said it."), ["where"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1566,6 +1566,13 @@ def missing_quantity(goal: str, answer: str) -> bool:
 _QUESTION_WORD = r"(?:who|whom|whose|where|when|how many|how much|what|which|why)"
 _PART_BREAK = re.compile(rf"(?:\?|\band\b|,|;)\s*(?={_QUESTION_WORD}\b)", re.IGNORECASE)
 _PART_TYPE = re.compile(rf"\b({_QUESTION_WORD})\b", re.IGNORECASE)
+# "the video where", "a person who", "the year when", "the site in which": the question
+# word describes the noun before it.
+_RELATIVE_CLAUSE = re.compile(
+    r"\b(?:the|a|an|this|that|these|those|each|every|any)\s+(?:[A-Za-z-]+\s+){0,2}?[A-Za-z-]+"
+    r"\s+(?:(?:in|at|on|by|for|from|of|to|with)\s+)?(?:where|when|who|whom|whose|which)\b",
+    re.IGNORECASE,
+)
 _ORIGIN_WORDS = re.compile(
     r"\b(hometown|home town|birthplace|born|nationality|country|city|from)\b", re.IGNORECASE
 )
@@ -1677,7 +1684,14 @@ def unanswered_parts(goal: str, answer: str) -> list[str]:
     contact = missing_asked_contact(goal, answer)
     if contact is not None:
         return [contact]  # "the street address" part, asked for again with a note
-    parts = [part for part in _PART_BREAK.split(goal) if _PART_TYPE.search(part)]
+    # "In the video where Ng introduces ..., what example does he use?" asks one thing: a
+    # question word that opens a clause describing a noun ("the video where", "the person
+    # who") is not a question of its own.
+    parts = [
+        _RELATIVE_CLAUSE.sub(" ", part)
+        for part in _PART_BREAK.split(goal)
+        if _PART_TYPE.search(_RELATIVE_CLAUSE.sub(" ", part))
+    ]
     if len(parts) < 2:
         return []
     prose = _QUOTED.sub(" ", _strip_rendered_citations(answer))

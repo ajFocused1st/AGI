@@ -45,14 +45,26 @@ _EXISTENTIAL_THERE = re.compile(
 )
 
 
+# "he", "she", "they" and their forms: they point back only when the question names no one.
+_PERSONAL = re.compile(r"\b(he|she|him|his|her|hers|they|them|their|theirs)\b", re.IGNORECASE)
+# A person named in the question itself ("Andrew Ng", "Dr. Patel"): two capitalised words,
+# not counting the question's first word.
+_NAMED_PERSON = re.compile(r"(?<!^)(?<![.?!]\s)\b[A-Z][a-z]+(?:\s+[A-Z]\.)?\s+[A-Z][a-z]+\b|\b(?:Dr|Mr|Mrs|Ms|Prof)\.?\s+[A-Z][a-z]+")
+
+
 def leans_on_context(question: str) -> bool:
     """Whether the question refers back to an earlier one ("and the South site?", "why not?").
 
     A question that opens with "why" ("why is there flooding?") stands alone; only a bare
-    "why?", "why not?" or "why so?" leans on what came before.
+    "why?", "why not?" or "why so?" leans on what came before. "He" or "they" in a question
+    that names a person ("what example does Andrew Ng give, and why does he ...") refers to
+    that person, not to an earlier question.
     """
 
-    return bool(_LEANS_ON_CONTEXT.search(_EXISTENTIAL_THERE.sub(" ", question)))
+    text = _EXISTENTIAL_THERE.sub(" ", question)
+    if _NAMED_PERSON.search(question):
+        text = _PERSONAL.sub(" ", text)
+    return bool(_LEANS_ON_CONTEXT.search(text))
 
 
 async def resolve_follow_up(

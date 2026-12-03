@@ -120,15 +120,19 @@ class OperatorResearchEngine:
         metadata = {"asked_as": asked_as} if asked_as and asked_as.strip() != goal.strip() else {}
         if scope is not None:
             metadata["folder_scope"] = scope
-        request = AgentRequest(goal=goal, agent_profile_id=self._profile.id, metadata=metadata)
+        profile = self._profile
+        if scope is not None and "web_search" in profile.allowed_tools:
+            # Picking a folder means "answer from these files": no web search for this question.
+            profile = profile.model_copy(
+                update={"allowed_tools": [name for name in profile.allowed_tools if name != "web_search"]}
+            )
+        request = AgentRequest(goal=goal, agent_profile_id=profile.id, metadata=metadata)
         if requirements is None:
             # Never run ungoverned: infer conservative host-side requirements.
-            usable_tools = (
-                self._profile.allowed_tools if self._runtime.routing_policy.allow_tools else []
-            )
+            usable_tools = profile.allowed_tools if self._runtime.routing_policy.allow_tools else []
             requirements = infer_task_requirements(goal, usable_tools)
         with search_scope({scope} if scope is not None else None):
-            response = await self._runtime.run(request, self._profile, requirements=requirements)
+            response = await self._runtime.run(request, profile, requirements=requirements)
         self._remember(goal, response)
         return response
 

@@ -120,6 +120,20 @@ class WebFallbackTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("five-year warranty", record.response.answer)
         self.assertIn({"action": "host_web_fallback", "tool_name": WEB}, record.metadata["host_actions"])
 
+    async def test_an_unreadable_answer_is_corrected_from_the_documents_not_the_web(self) -> None:
+        record, phases = await self.run_case(
+            [
+                plan({"tool_name": SEARCH, "arguments": {"query": "Kestrel flow rate"}}),
+                ScriptedReply(content="Kestrel moves... {not json"),
+                reply({"answer": "Kestrel moves 40 litres per minute."}),
+            ],
+            goal="What is the Kestrel pump flow rate?",
+        )
+        self.assertEqual(phases[:2], ["plan", "answer"])
+        self.assertNotIn("answer_web", phases)
+        self.assertEqual(self.web_queries, [])
+        self.assertIn("40 litres", record.response.answer)
+
     async def test_no_web_search_when_the_documents_answer(self) -> None:
         record, phases = await self.run_case(
             [
