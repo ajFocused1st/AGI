@@ -23,6 +23,23 @@ class RoutingPolicyTests(unittest.TestCase):
         self.assertFalse(policy.allow_revision)
         self.assertFalse(policy.native_thinking)
 
+    def test_each_tier_allows_at_least_the_tier_below(self) -> None:
+        # Choosing a deeper tier must never leave the engine less room than a shallower one.
+        order = [ReasoningTier.FAST, ReasoningTier.STANDARD, ReasoningTier.DEEP, ReasoningTier.MAX]
+        fields = (
+            "max_model_calls",
+            "max_tool_calls",
+            "max_input_tokens",
+            "max_output_tokens",
+            "max_total_tokens",
+            "max_wallclock_seconds",
+        )
+        for lower, higher in zip(order, order[1:]):
+            low, high = get_routing_policy(lower).budget, get_routing_policy(higher).budget
+            for field in fields:
+                with self.subTest(lower=lower.value, higher=higher.value, field=field):
+                    self.assertGreaterEqual(getattr(high, field), getattr(low, field))
+
     def test_budget_governor_counts_attempts_before_rejecting(self) -> None:
         governor = BudgetGovernor(get_routing_policy(ReasoningTier.FAST))
 

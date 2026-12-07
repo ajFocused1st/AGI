@@ -19,13 +19,19 @@ $TestRoots = @(
     (Join-Path $WorkspaceRoot '07_Models\Adapters\Ollama\tests'),
     (Join-Path $WorkspaceRoot '07_Models\Adapters\RunPod\tests'),
     (Join-Path $WorkspaceRoot '02_Agents\Runtime\tests'),
+    (Join-Path $WorkspaceRoot '03_Cognition\tests'),
+    (Join-Path $WorkspaceRoot '04_Memory\tests'),
+    (Join-Path $WorkspaceRoot '05_Knowledge\tests'),
+    (Join-Path $WorkspaceRoot '15_Monitoring\tests'),
     (Join-Path $WorkspaceRoot '10_Benchmarks\Runners\QwenBaseline\tests'),
     (Join-Path $ProjectRoot 'tests')
 )
 
 foreach ($TestRoot in $TestRoots) {
-    if (Test-Path -LiteralPath $TestRoot -PathType Container) {
-        & $Python -m unittest discover -v -s $TestRoot -p 'test_*.py'
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    # A moved or renamed folder must fail the gate, not quietly drop its tests.
+    if (-not (Test-Path -LiteralPath $TestRoot -PathType Container)) {
+        throw "Test folder is missing: $TestRoot"
     }
+    & $Python -m unittest discover -v -s $TestRoot -p 'test_*.py'
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
