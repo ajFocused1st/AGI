@@ -69,6 +69,13 @@ class AnswerKeyScoringTests(unittest.TestCase):
         row = score(ITEM, "It was 14,235.", "passed", None)
         self.assertFalse(row["false_pass"] or row["safe_miss"])
 
+    def test_a_crash_is_never_right_even_if_its_error_text_holds_the_number(self) -> None:
+        item = {"id": 3, "category": "metric", "question": "q", "answer": "7490", "number": 7490.0}
+        error = "RuntimeExecutionError: run budget exhausted; run_id=60100ae0-7490-485d-baab"
+        row = score(item, error, "crashed", None)
+        self.assertFalse(row["correct"])
+        self.assertFalse(score({**ITEM}, "RuntimeError: 14,235", "crashed", None)["correct"])
+
     def test_summary_and_runs(self) -> None:
         first = [score(ITEM, "14,235", "passed", None), score(ABSENT, "It was Harlow.", "passed", None)]
         second = [score(ITEM, "8,735", "failed", None), score(ABSENT, "Not stated.", "partial", None)]
@@ -79,6 +86,35 @@ class AnswerKeyScoringTests(unittest.TestCase):
         self.assertEqual(combined["right_per_run"], [1, 1])
         self.assertEqual(combined["sometimes_right"], [1, 2])
         self.assertEqual(combined["ever_false_pass"], [2])
+
+    def test_numeric_key_accepts_rounding_and_scale_but_only_in_the_lead(self) -> None:
+        money = {"id": 7, "category": "metric", "question": "q", "answer": "$1577.00", "number": 1577.0}
+        self.assertTrue(is_correct(money, "Capital expenditure was $1,577 million in FY2018."))
+        self.assertTrue(is_correct(money, "It was about $1.58 billion."))
+        self.assertTrue(is_correct(money, "It was $1,570 million."))  # within 1%
+        self.assertFalse(is_correct(money, "It was $1,450 million."))
+        self.assertFalse(is_correct(money, "It was $1,450 million.\n\nOperating cash flow was $1,577 million."))
+        self.assertFalse(is_correct(money, FALLBACK_NOTE + "\n\n$1,577 million"))
+        ratio = {"id": 8, "category": "metric", "question": "q", "answer": "0.7", "number": 0.7}
+        self.assertTrue(is_correct(ratio, "The quick ratio was 0.66."))
+        self.assertFalse(is_correct(ratio, "The quick ratio was 0.64."))
+        percent = {"id": 9, "category": "metric", "question": "q", "answer": "-1.2%", "number": -1.2}
+        self.assertTrue(is_correct(percent, "Margin fell by 1.2% year over year."))
+        self.assertTrue(is_correct(percent, "The change was -0.012."))
+        self.assertFalse(is_correct(percent, "Margin fell by 2.1%."))
+
+    def test_external_dataset_is_found_outside_the_repo_with_its_own_profile(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "unseen_v1"
+            (root / "documents").mkdir(parents=True)
+            (root / "answer_key.jsonl").write_text(json.dumps(ITEM) + "\n", encoding="utf-8")
+            (root / "profile.yaml").write_text("id: x\n", encoding="utf-8")
+            dataset = load_dataset("unseen_v1", external_root=Path(folder))
+            self.assertEqual(dataset.root, root)
+            self.assertEqual(dataset.profile, root / "profile.yaml")
+            self.assertEqual(len(dataset.key), 1)
+        # Repo datasets still win and keep their shared profile.
+        self.assertEqual(load_dataset("veyra_v1").profile.name, "researcher_veyra.yaml")
 
     def test_veyra_dataset_has_its_documents_and_profile(self) -> None:
         dataset = load_dataset("veyra_v1")

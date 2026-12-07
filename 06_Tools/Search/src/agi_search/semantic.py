@@ -50,6 +50,8 @@ class OllamaPassageEmbedder:
         self._query_prefix = "search_query: " if nomic else ""
         self._document_prefix = "search_document: " if nomic else ""
         self._vectors: dict[str, list[float]] | None = None
+        # Each passage vector's length, worked out once: a vector never changes for its key.
+        self._norms: dict[str, float] = {}
         self._lock = threading.Lock()
 
     # --- public ---------------------------------------------------------------------
@@ -78,10 +80,19 @@ class OllamaPassageEmbedder:
         self.ensure(texts, deadline=deadline)
         (query_vector,) = self._embed([self._query_prefix + query])
         vectors = self._load()
-        return [
-            _cosine(query_vector, vectors[_key(text)]) if _key(text) in vectors else None
-            for text in texts
-        ]
+        query_norm = math.sqrt(math.sumprod(query_vector, query_vector))
+        scores: list[float | None] = []
+        for text in texts:
+            key = _key(text)
+            vector = vectors.get(key)
+            if vector is None:
+                scores.append(None)
+                continue
+            norm = self._norms.get(key)
+            if norm is None:
+                norm = self._norms[key] = math.sqrt(math.sumprod(vector, vector))
+            scores.append(math.sumprod(query_vector, vector) / (query_norm * norm) if query_norm and norm else 0.0)
+        return scores
 
     def transient_similarities(self, query: str, texts: Sequence[str]) -> list[float]:
         """Cosine similarity of the query to short texts, embedded once and not cached.
@@ -154,6 +165,7 @@ def _key(text: str) -> str:
 
 
 def _cosine(a: list[float], b: list[float]) -> float:
-    dot = sum(x * y for x, y in zip(a, b))
-    norm = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))
-    return dot / norm if norm else 0.0
+    # math.sumprod runs in C: comparing a query with tens of thousands of passages (a folder
+    # of annual reports) takes a fraction of a second instead of several seconds.
+    norm = math.sqrt(math.sumprod(a, a) * math.sumprod(b, b))
+    return math.sumprod(a, b) / norm if norm else 0.0

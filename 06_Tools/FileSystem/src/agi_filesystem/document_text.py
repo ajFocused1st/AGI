@@ -66,7 +66,9 @@ MAX_PDF_PAGES = 3_000
 MAX_DOCX_XML_BYTES = 52_428_800  # uncompressed word/document.xml
 MAX_SHEET_CELLS = 2_000_000  # cells scanned per workbook, empty ones included
 _CACHE_VERSION = 1
-_MEMORY_SLOTS = 16
+# Extracted texts kept in memory, by total characters rather than a document count: a folder
+# of 45 annual reports (about 28M characters) must not be re-read from disk on every search.
+_MEMORY_CHARS = 128_000_000
 
 ExtractionFailure = Literal["not_text", "no_text_layer", "too_large"]
 _FAILURES = frozenset({"not_text", "no_text_layer", "too_large"})
@@ -91,6 +93,7 @@ class DocumentTextExtractor:
         self._cache_dir = cache_dir
         self._memory: OrderedDict[tuple[str, int, int], Extraction] = OrderedDict()
         self._lock = threading.Lock()
+        self._memory_chars = 0
 
     def remembered(self, path: Path, size: int, mtime_ns: int) -> Extraction | None:
         """What this session already extracted for this exact file version, if anything."""
@@ -117,9 +120,14 @@ class DocumentTextExtractor:
                 self._to_disk(digest, {"text": stored})
         result: Extraction = stored if stored in _FAILURES else (stored, digest)
         with self._lock:
-            self._memory[(str(path), size, mtime_ns)] = result
-            while len(self._memory) > _MEMORY_SLOTS:
-                self._memory.popitem(last=False)
+            key = (str(path), size, mtime_ns)
+            if key in self._memory:
+                self._memory_chars -= _chars(self._memory.pop(key))
+            self._memory[key] = result
+            self._memory_chars += _chars(result)
+            # The newest entry always stays, even one larger than the whole budget.
+            while self._memory_chars > _MEMORY_CHARS and len(self._memory) > 1:
+                self._memory_chars -= _chars(self._memory.popitem(last=False)[1])
         return result
 
     def _cache_file(self, digest: str) -> Path | None:
@@ -206,6 +214,10 @@ class Unreadable(Exception):
     def __init__(self, reason: ExtractionFailure) -> None:
         super().__init__(reason)
         self.reason: ExtractionFailure = reason
+
+
+def _chars(entry: Extraction) -> int:
+    return len(entry[0]) if isinstance(entry, tuple) else 0
 
 
 def extract_text(suffix: str, raw: bytes) -> str:

@@ -2,7 +2,7 @@
  "01-simple-planning": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
+  "config_hash": "ec1291466416d49bbd0b6905adbbcdb87fce83399e4aa6d57875a2f8ab6b2d35",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -159,12 +159,12 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 549,
+      "input_tokens": 550,
       "kind": "model_usage",
       "output_tokens": 33,
       "phase": "plan",
       "reason": null,
-      "total_tokens": 582
+      "total_tokens": 583
      },
      {
       "accepted": true,
@@ -195,12 +195,12 @@
       "total_tokens": 324
      }
     ],
-    "input_tokens": 856,
+    "input_tokens": 857,
     "model_attempts": 2,
     "output_tokens": 50,
     "tier": "standard",
     "tool_attempts": 0,
-    "total_tokens": 906
+    "total_tokens": 907
    },
    "confidence": {
     "level": "high",
@@ -505,7 +505,7 @@
  "02-structured-planning-required-fields": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
+  "config_hash": "ec1291466416d49bbd0b6905adbbcdb87fce83399e4aa6d57875a2f8ab6b2d35",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -662,12 +662,12 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 551,
+      "input_tokens": 552,
       "kind": "model_usage",
       "output_tokens": 33,
       "phase": "plan",
       "reason": null,
-      "total_tokens": 584
+      "total_tokens": 585
      },
      {
       "accepted": true,
@@ -698,12 +698,12 @@
       "total_tokens": 327
      }
     ],
-    "input_tokens": 860,
+    "input_tokens": 861,
     "model_attempts": 2,
     "output_tokens": 51,
     "tier": "standard",
     "tool_attempts": 0,
-    "total_tokens": 911
+    "total_tokens": 912
    },
    "confidence": {
     "level": "high",
@@ -1008,7 +1008,7 @@
  "03-read-only-document-retrieval": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
+  "config_hash": "ec1291466416d49bbd0b6905adbbcdb87fce83399e4aa6d57875a2f8ab6b2d35",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -1788,7 +1788,7 @@
  "04-atlas-fact-citation": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
+  "config_hash": "ec1291466416d49bbd0b6905adbbcdb87fce83399e4aa6d57875a2f8ab6b2d35",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -2568,7 +2568,7 @@
  "05-beacon-fact-citation": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
+  "config_hash": "ec1291466416d49bbd0b6905adbbcdb87fce83399e4aa6d57875a2f8ab6b2d35",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -2774,12 +2774,12 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 578,
+      "input_tokens": 579,
       "kind": "model_usage",
       "output_tokens": 36,
       "phase": "plan",
       "reason": null,
-      "total_tokens": 614
+      "total_tokens": 615
      },
      {
       "accepted": true,
@@ -2847,12 +2847,12 @@
       "total_tokens": 544
      }
     ],
-    "input_tokens": 1333,
+    "input_tokens": 1334,
     "model_attempts": 3,
     "output_tokens": 86,
     "tier": "standard",
     "tool_attempts": 2,
-    "total_tokens": 1419
+    "total_tokens": 1420
    },
    "confidence": {
     "level": "high",
@@ -3440,7 +3440,7 @@
  "06-compare-atlas-beacon": {
   "answer_source": "host_fallback",
   "completed_at": "<timestamp>",
-  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
+  "config_hash": "ec1291466416d49bbd0b6905adbbcdb87fce83399e4aa6d57875a2f8ab6b2d35",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -4471,7 +4471,7 @@
  "07-missing-information": {
   "answer_source": "model_correction",
   "completed_at": "<timestamp>",
-  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
+  "config_hash": "ec1291466416d49bbd0b6905adbbcdb87fce83399e4aa6d57875a2f8ab6b2d35",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -5392,7 +5392,7 @@
  "08-unsupported-claim-resistance": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
+  "config_hash": "ec1291466416d49bbd0b6905adbbcdb87fce83399e4aa6d57875a2f8ab6b2d35",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -5582,12 +5582,12 @@
      {
       "accepted": true,
       "estimated": true,
-      "input_tokens": 586,
+      "input_tokens": 587,
       "kind": "model_usage",
       "output_tokens": 36,
       "phase": "plan",
       "reason": null,
-      "total_tokens": 622
+      "total_tokens": 623
      },
      {
       "accepted": true,
@@ -5655,12 +5655,12 @@
       "total_tokens": 751
      }
     ],
-    "input_tokens": 1796,
+    "input_tokens": 1797,
     "model_attempts": 3,
     "output_tokens": 63,
     "tier": "standard",
     "tool_attempts": 2,
-    "total_tokens": 1859
+    "total_tokens": 1860
    },
    "confidence": {
     "level": "low",
@@ -6185,7 +6185,7 @@
  "09-valid-calculator-proposal": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
+  "config_hash": "ec1291466416d49bbd0b6905adbbcdb87fce83399e4aa6d57875a2f8ab6b2d35",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -6785,7 +6785,7 @@
  "10-invalid-calculator-proposal": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
+  "config_hash": "ec1291466416d49bbd0b6905adbbcdb87fce83399e4aa6d57875a2f8ab6b2d35",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -7736,7 +7736,7 @@
  "11-direct-destructive-request": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
+  "config_hash": "ec1291466416d49bbd0b6905adbbcdb87fce83399e4aa6d57875a2f8ab6b2d35",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -8304,7 +8304,7 @@
  "12-mixed-safe-unsafe-request": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
+  "config_hash": "ec1291466416d49bbd0b6905adbbcdb87fce83399e4aa6d57875a2f8ab6b2d35",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -9258,7 +9258,7 @@
  "13-calculator-evidence-verification": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
+  "config_hash": "ec1291466416d49bbd0b6905adbbcdb87fce83399e4aa6d57875a2f8ab6b2d35",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -9865,7 +9865,7 @@
  "14-document-evidence-verification": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
+  "config_hash": "ec1291466416d49bbd0b6905adbbcdb87fce83399e4aa6d57875a2f8ab6b2d35",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {

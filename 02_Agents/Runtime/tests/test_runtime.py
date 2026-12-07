@@ -12,7 +12,10 @@ from agi_agent_runtime import (
     ReasoningTier,
     RoutingPolicy,
 )
-from agi_agent_runtime.runtime import _model_telemetry
+from unittest.mock import patch
+
+from agi_agent_runtime.budgets import BudgetExceeded, BudgetGovernor
+from agi_agent_runtime.runtime import AgentRuntime as _Runtime, _model_telemetry
 from agi_contracts import (
     AgentProfile,
     AgentRequest,
@@ -530,6 +533,115 @@ class AgentRuntimeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(record.evaluation.verdict.value, "partial")
             check = next(c for c in record.evaluation.rule_based_checks if c.name == "model_answer_verified")
             self.assertFalse(check.passed)
+
+    def _budget_runtime(self, temporary: str, answer: dict) -> AgentRuntime:
+        registry = ToolRegistry()
+        registry.register(InMemorySearch())
+        adapter = PhaseAdapter(
+            {
+                "plan": {
+                    "steps": [
+                        {
+                            "description": "Search documents",
+                            "tool_name": "read_only_file_search",
+                            "tool_arguments": {"query": "Atlas owner"},
+                        }
+                    ]
+                },
+                "answer": answer,
+                "answer_correction": {"answer": "Never sent.", "cited_evidence_ids": []},
+            }
+        )
+        return AgentRuntime(
+            model_adapter=adapter,
+            tool_executor=registry,
+            evaluator=RuleBasedEvaluator(),
+            run_store=AtomicJsonRunStore(Path(temporary) / "logs"),
+            enable_model_critique=False,
+        )
+
+    async def test_a_correction_that_outgrows_the_context_window_keeps_the_evidence(self) -> None:
+        # Real run (FinanceBench): a 10-K answer's correction prompt no longer fit the 8K
+        # window, and the whole run crashed, discarding the answer and the evidence.
+        original = BudgetGovernor.reserve_model_request
+
+        def refuse_correction(governor, phase, request):
+            if phase == "answer_correction":
+                raise BudgetExceeded("context window exceeded: estimated prompt 8464 tokens")
+            return original(governor, phase, request)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            runtime = self._budget_runtime(
+                temporary, {"answer": "I found evidence but will not cite it.", "cited_evidence_ids": []}
+            )
+            with patch.object(BudgetGovernor, "reserve_model_request", refuse_correction):
+                response = await runtime.run(
+                    AgentRequest(goal="Find facts about Atlas."),
+                    AgentProfile(
+                        id="researcher", description="Test", model="scripted",
+                        allowed_tools=["read_only_file_search"], permissions=["filesystem.search.readonly"],
+                    ),
+                    requirements=TaskRequirements(
+                        required_capabilities=["read_only_file_search"], requires_grounding=True,
+                        requires_citations=True, minimum_citation_count=1,
+                    ),
+                )
+            record = RunRecord.model_validate_json(
+                (Path(temporary) / "logs" / str(response.run_id) / "run.json").read_text()
+            )
+        self.assertEqual(response.status.value, "completed")
+        self.assertTrue(response.answer.startswith("An answer could not be verified"))
+        self.assertNotEqual(record.evaluation.verdict.value, "passed")
+        self.assertIn("budget_exceeded", [error.code for error in record.errors])
+        self.assertIn("budget_stop", [action["action"] for action in record.metadata["host_actions"]])
+
+    async def test_a_budget_stop_after_a_good_answer_keeps_it_but_never_passes(self) -> None:
+        original = _Runtime._final_evaluation
+        calls = []
+
+        async def stop_once(runtime, state):
+            calls.append(1)
+            if len(calls) == 1:
+                raise BudgetExceeded("wallclock budget exceeded: 158.437s > 120.000s")
+            await original(runtime, state)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            runtime = self._budget_runtime(temporary, {"answer": "Atlas is owned by Mira.", "cited_evidence_ids": []})
+            with patch.object(_Runtime, "_final_evaluation", stop_once):
+                response = await runtime.run(
+                    AgentRequest(goal="Find facts about Atlas."),
+                    AgentProfile(
+                        id="researcher", description="Test", model="scripted",
+                        allowed_tools=["read_only_file_search"], permissions=["filesystem.search.readonly"],
+                    ),
+                    requirements=TaskRequirements(required_capabilities=["read_only_file_search"]),
+                )
+        self.assertEqual(response.status.value, "completed")
+        self.assertEqual(response.answer.strip().splitlines()[0], "Atlas is owned by Mira.")
+        self.assertNotEqual(response.evaluation.verdict.value, "passed")
+        self.assertIn("run_finished", [c.name for c in response.evaluation.rule_based_checks])
+
+    async def test_a_search_makes_it_a_document_question_for_the_absence_check(self) -> None:
+        # FinanceBench: "compute X from the cash flow statement" was classed as a calculation,
+        # so "the evidence does not contain X" (wrong: X was in the filing) passed unchecked.
+        with tempfile.TemporaryDirectory() as temporary:
+            runtime = self._budget_runtime(
+                temporary,
+                {
+                    "answer": "The available evidence does not contain the Atlas review owner.",
+                    "cited_evidence_ids": [],
+                },
+            )
+            response = await runtime.run(
+                AgentRequest(goal="Who owns the Atlas review?"),
+                AgentProfile(
+                    id="researcher", description="Test", model="scripted",
+                    allowed_tools=["read_only_file_search"], permissions=["filesystem.search.readonly"],
+                ),
+                requirements=TaskRequirements(),
+            )
+        self.assertNotEqual(response.evaluation.verdict.value, "passed")
+        self.assertIn("absence_verified", [c.name for c in response.evaluation.rule_based_checks])
 
     async def test_fallback_prefers_non_heading_evidence(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

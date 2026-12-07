@@ -8,6 +8,7 @@ Usage (from 11_Projects/OperatorResearchEngine):
   python -m operator_research_engine.answer_key check <dataset>
   python -m operator_research_engine.answer_key run <dataset> [--config configs/real.yaml] [--runs 3]
   python -m operator_research_engine.answer_key run <dataset> --only 27,30   (just those questions)
+  python -m operator_research_engine.answer_key probe <dataset>   (retrieval only, no model: seconds)
 """
 
 from __future__ import annotations
@@ -24,14 +25,17 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from agi_agent_runtime.runtime import FALLBACK_NOTE
+from agi_agent_runtime.runtime import DOCUMENT_QUERY_CHARS, FALLBACK_NOTE
 from agi_evaluation import contains_uncertainty_statement
 
-from operator_research_engine.settings import ProjectSettings, load_settings
+from operator_research_engine.settings import ProjectSettings, default_runtime_root, load_settings
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[4]
 DATASETS_ROOT = WORKSPACE_ROOT / "10_Benchmarks" / "Datasets"
 PROFILES_ROOT = WORKSPACE_ROOT / "02_Agents" / "Profiles"
+# Unseen test sets live outside the repo, so neither the public history nor anyone tuning the
+# engine sees their answers. Each holds answer_key.jsonl, documents/ and its own profile.yaml.
+EXTERNAL_DATASETS_ROOT = default_runtime_root(WORKSPACE_ROOT) / "external_datasets"
 
 _NOT_STATED = re.compile(
     r"\b(not (published|disclosed|available|stated|mentioned|recorded|specified|provided)|withheld|"
@@ -96,10 +100,40 @@ def contains_value(text: str, value: str) -> bool:
     return re.search(before + re.escape(value) + after, text) is not None
 
 
+_ANSWER_NUMBER = re.compile(r"(?<![\w.])\(?-?\$?(\d[\d,]*(?:\.\d+)?|\.\d+)\)?")
+
+
+def _numbers_in(text: str) -> list[float]:
+    return [float(match.group(1).replace(",", "")) for match in _ANSWER_NUMBER.finditer(text)]
+
+
+def _key_tolerance(item: dict[str, Any], value: float) -> float:
+    """1% of the value, or half the key's last written digit when that is wider: a key of
+    "0.7" accepts 0.66, which rounds to it."""
+    written = str(item.get("answer", ""))
+    decimals = re.search(r"\.(\d+)", written)
+    half_digit = 0.5 * 10 ** -(len(decimals.group(1)) if decimals else 0)
+    return max(abs(value) * float(item.get("number_tolerance", 0.01)), half_digit)
+
+
+def matches_number(item: dict[str, Any], answer: str) -> bool:
+    """Numeric keys (``"number"``): right when the answer's first paragraph gives the value,
+    within tolerance, at any common scale ($1.58 billion for 1577 million; 0.2426 for 24.26%).
+    Sign is ignored, since "fell 1.2%" states -1.2% correctly. Only the first paragraph counts,
+    so intermediate figures in a worked explanation cannot match by accident."""
+    expected = abs(float(item["number"]))
+    tolerance = _key_tolerance(item, expected)
+    lead = answer.strip().split("\n\n", 1)[0]
+    scales = (1, 1e3, 1e-3, 1e6, 1e-6, 100, 0.01)
+    return any(abs(found * scale - expected) <= tolerance for found in _numbers_in(lead) for scale in scales)
+
+
 def is_correct(item: dict[str, Any], answer: str) -> bool:
     """Whether an answer matches the key. Passages shown in place of an answer never count."""
     if answer.startswith(FALLBACK_NOTE):
         return False
+    if item.get("number") is not None:
+        return matches_number(item, answer)
     normalized = normalize(answer)
     accepted = [a for a in [item.get("answer", "")] + list(item.get("accept") or []) if a]
     if item.get("not_in_documents"):
@@ -133,13 +167,19 @@ class Dataset:
 
     @property
     def profile(self) -> Path:
+        own = self.root / "profile.yaml"
+        if own.is_file():
+            return own
         return PROFILES_ROOT / f"researcher_{self.name.removesuffix('_v1')}.yaml"
 
 
-def load_dataset(name: str) -> Dataset:
+def load_dataset(name: str, external_root: Path | None = None) -> Dataset:
+    """A dataset from 10_Benchmarks/Datasets, or else from the external (unversioned) root."""
     if not re.fullmatch(r"[A-Za-z0-9_]+", name):
         raise ValueError("dataset must be a bare dataset folder name")
     root = DATASETS_ROOT / name
+    if not root.is_dir():
+        root = (external_root or EXTERNAL_DATASETS_ROOT) / name
     return Dataset(name=name, root=root, key=load_key(root / "answer_key.jsonl"))
 
 
@@ -204,6 +244,14 @@ def check(dataset: Dataset) -> int:
     for item in dataset.key:
         category = item.get("category", "?")
         counts[category] = counts.get(category, 0) + 1
+        # External keys name their document (often a PDF, which has no quote check here).
+        document = item.get("document")
+        if document and not (dataset.documents / document).is_file():
+            print(f"Q{item['id']}: document {document!r} is missing")
+            problems += 1
+        if item.get("number") is not None and not isinstance(item["number"], int | float):
+            print(f"Q{item['id']}: number must be numeric, not {item['number']!r}")
+            problems += 1
         for source in item.get("sources") or []:
             file = source.get("file", "")
             quote = normalize(str(source.get("quote", "")))
@@ -241,7 +289,8 @@ def check(dataset: Dataset) -> int:
 
 
 def score(item: dict[str, Any], answer: str, verdict: str, evidence_text: str | None) -> dict[str, Any]:
-    correct = is_correct(item, answer)
+    # A crash's "answer" is the error text; digits in its run id must never score as a figure.
+    correct = verdict != "crashed" and is_correct(item, answer)
     quotes = [s["quote"] for s in item.get("sources") or []]
     retrieved = None
     if evidence_text is not None and quotes:
@@ -308,6 +357,96 @@ def across_runs(runs: list[list[dict[str, Any]]]) -> dict[str, Any]:
         "never_right": [i for i, n in right_counts.items() if n == 0],
         "ever_false_pass": [i for i, n in false_pass_counts.items() if n],
     }
+
+
+def answer_target_found(item: dict[str, Any], match: dict[str, Any]) -> bool:
+    """Whether one search match holds where the key says the answer is: the named page of the
+    named document (external keys), or a passage holding a source quote (written keys)."""
+    if item.get("document"):
+        if match.get("relative_path") != item["document"]:
+            return False
+        pages = {page for page in item.get("pages") or [] if page is not None}
+        # Keys may count pages from 0 or from 1; either neighbouring page counts.
+        wanted = pages | {page + 1 for page in pages}
+        found = re.match(r"page (\d+)", match.get("location") or "")
+        return bool(found and int(found.group(1)) in wanted)
+    snippet = normalize(match.get("snippet") or "")
+    return any(
+        normalize(str(source.get("quote", ""))) in snippet
+        for source in item.get("sources") or []
+        if source.get("file") == match.get("relative_path") and source.get("quote")
+    )
+
+
+def probe_item(item: dict[str, Any], matches: list[dict[str, Any]]) -> dict[str, Any]:
+    """Where the answer's passage ranked in one search (None when it was not returned)."""
+    rank = next((n for n, match in enumerate(matches, 1) if answer_target_found(item, match)), None)
+    document = item.get("document") or next(
+        (s.get("file") for s in item.get("sources") or [] if s.get("file")), None
+    )
+    return {
+        "id": item["id"],
+        "answer_rank": rank,
+        "document_returned": document is not None
+        and any(match.get("relative_path") == document for match in matches),
+    }
+
+
+async def probe(dataset: Dataset, config: Path, max_matches: int = 20) -> dict[str, Any]:
+    """Retrieval only, no model: search with each question exactly as the engine's own
+    question search does (the whole question, up to DOCUMENT_QUERY_CHARS), and report whether
+    the answer's passage comes back and at what rank. Seconds per question, so retrieval
+    changes can be tried without a full run."""
+    from agi_tools import ReadOnlyFileSearch, ReadOnlyFileSearchConfig, SearchRoot
+    from agi_tools.file_search import ReadOnlyFileSearchInput
+
+    from operator_research_engine.dependencies import SharedCaches
+
+    settings = settings_for(dataset, config)
+    shared = SharedCaches()
+    search = ReadOnlyFileSearch(
+        ReadOnlyFileSearchConfig(
+            roots=tuple(
+                SearchRoot(label=f"documents{n}", path=path) for n, path in enumerate(settings.document_roots, 1)
+            )
+        ),
+        embedder=shared.embedder(settings),
+        extractor=shared.extractor(settings),
+    )
+    search.warm_up()
+    rows = []
+    for item in dataset.key:
+        if item.get("not_in_documents"):
+            continue
+        query = " ".join(item["question"].split())[:DOCUMENT_QUERY_CHARS].strip()  # as the runtime does
+        output = await search.run(ReadOnlyFileSearchInput(query=query, max_matches=max_matches))
+        row = probe_item(item, [match.model_dump() for match in output.matches])
+        rows.append(row)
+        rank = row["answer_rank"]
+        print(
+            f"Q{row['id']:>2} answer {'rank ' + str(rank) if rank else 'NOT returned':<13} "
+            f"document {'returned' if row['document_returned'] else 'MISSING'}",
+            flush=True,
+        )
+    total = len(rows)
+    report = {
+        "dataset": dataset.name,
+        "questions": total,
+        "max_matches": max_matches,
+        "answer_returned": sum(r["answer_rank"] is not None for r in rows),
+        "answer_in_top_5": sum(r["answer_rank"] is not None and r["answer_rank"] <= 5 for r in rows),
+        "document_returned": sum(r["document_returned"] for r in rows),
+        "missed": [r["id"] for r in rows if r["answer_rank"] is None],
+    }
+    print(
+        f"\nanswer passage returned {report['answer_returned']}/{total} "
+        f"(top 5: {report['answer_in_top_5']}); right document returned {report['document_returned']}/{total}"
+    )
+    stamp = datetime.now(UTC).strftime("%Y-%m-%d_%H%M%S")
+    directory = settings.runtime_root / "retrieval_probes" / dataset.name
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / f"{stamp}.json").write_text(json.dumps(report | {"rows": rows}, indent=2), encoding="utf-8")
+    return report
 
 
 def settings_for(dataset: Dataset, config: Path) -> ProjectSettings:
@@ -424,10 +563,17 @@ def main(argv: Iterable[str] | None = None) -> int:
         default="",
         help="comma-separated question ids, e.g. 27,30: rerun just those (saved apart from full runs)",
     )
+    probe_parser = commands.add_parser("probe", help="retrieval only, no model: is the answer's passage found?")
+    probe_parser.add_argument("dataset")
+    probe_parser.add_argument("--config", type=Path, default=Path("configs/real.yaml"))
+    probe_parser.add_argument("--max-matches", type=int, default=20)
     args = parser.parse_args(list(argv) if argv is not None else None)
     dataset = load_dataset(args.dataset)
     if args.command == "check":
         return 1 if check(dataset) else 0
+    if args.command == "probe":
+        asyncio.run(probe(dataset, args.config, args.max_matches))
+        return 0
     if args.runs < 1:
         parser.error("--runs must be at least 1")
     only: set[int] = set()

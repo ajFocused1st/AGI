@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "agi-search"
 version = "0.1.0"
 description = "Document search by wording and by meaning"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "agi-contracts>=0.1.0",
     "agi-filesystem>=0.1.0",

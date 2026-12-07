@@ -875,6 +875,9 @@ def stated_absence_evidence(goal: str, evidence: Sequence[EvidenceReference]) ->
     ]
 
 
+MAX_ABSENCE_SENTENCE_CHARS = 300
+
+
 def unverified_absence(goal: str, answer: str, evidence: Sequence[EvidenceReference]) -> str | None:
     """The answer's claim that what the question asks for is missing, if nothing confirms it.
 
@@ -885,11 +888,17 @@ def unverified_absence(goal: str, answer: str, evidence: Sequence[EvidenceRefere
     """
 
     goal_tokens = _concrete_tokens(goal) - _FRAMING_TOKENS
+    # A document says something is missing in a sentence ("home telephone numbers are outside
+    # the scope of this report"). Text extracted from a PDF can run on for hundreds of
+    # characters without a sentence break, and such a run almost always holds a "not" and a
+    # few of the question's words: in FinanceBench filings every such "confirmation" was
+    # 794+ characters of unrelated text, while real ones (Veyra) were at most 109.
     absence_passages = [
         _concrete_tokens(sentence)
         for item in evidence
         for sentence in _SENTENCE_SPLIT.split(item.excerpt or "")
-        if _EXPLICIT_ABSENCE.search(sentence) or contains_uncertainty_statement(sentence)
+        if len(" ".join(sentence.split())) <= MAX_ABSENCE_SENTENCE_CHARS
+        and (_EXPLICIT_ABSENCE.search(sentence) or contains_uncertainty_statement(sentence))
     ]
     for sentence in _SENTENCE_SPLIT.split(_strip_rendered_citations(answer)):
         if not contains_uncertainty_statement(sentence):

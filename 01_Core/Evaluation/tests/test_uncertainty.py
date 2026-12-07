@@ -426,6 +426,21 @@ class UnverifiedAbsenceTests(unittest.TestCase):
         other = "The Archive does not publish the precise collection coordinates of sensitive source sites."
         self.assertIsNotNone(self._absence(goal, answer, other))
 
+    def test_run_on_pdf_text_with_a_not_does_not_confirm_an_absence(self) -> None:
+        # FinanceBench: unbroken 10-K text holding "not" and a few of the question's words
+        # ("cash", "flow") was read as the filing saying the figure is missing.
+        goal = "What is the FY2015 depreciation and amortization from the cash flow statement for AMD?"
+        answer = "The available evidence does not contain the FY2015 depreciation and amortization for AMD."
+        run_on = (
+            "Average total assets as used in ROA includes the average impact of the adoption "
+            "of ASU 2016-02 and the related cash flow presentation which is not comparable "
+        ) * 4 + "for depreciation and amortization of AMD."
+        self.assertGreater(len(run_on), 300)
+        self.assertIsNotNone(self._absence(goal, answer, run_on))
+        # The same statement as a real sentence still confirms it.
+        short = "AMD does not report FY2015 depreciation and amortization in this cash flow excerpt."
+        self.assertIsNone(self._absence(goal, answer, short))
+
     def test_how_many_answered_without_a_quantity(self) -> None:
         from agi_evaluation import missing_quantity
 

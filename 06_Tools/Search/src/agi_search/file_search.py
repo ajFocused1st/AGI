@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import bisect
+import copy
 import hashlib
 import math
 import os
 import re
 import stat
+import threading
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from collections.abc import Callable
@@ -102,7 +105,8 @@ class ReadOnlyFileSearchInput(BaseModel):
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    query: str = Field(min_length=1, max_length=200)
+    # Long enough for a whole question (the runtime's DOCUMENT_QUERY_CHARS).
+    query: str = Field(min_length=1, max_length=1000)
     max_matches: int = Field(default=20, ge=1, le=100)
 
     @field_validator("query")
@@ -850,56 +854,83 @@ def _plain_title(lines: list[str]) -> str | None:
     return first
 
 
+# Passages and their stemmed terms, per document version. Splitting and stemming a folder of
+# long PDFs took seconds on every search though the files had not changed; now it happens
+# once per document version. Keyed by content hash, so an edited file is split again.
+_UNIT_CACHE: OrderedDict[tuple[str, str, str, int], list[_Unit]] = OrderedDict()
+_UNIT_CACHE_DOCUMENTS = 512
+_UNIT_CACHE_LOCK = threading.Lock()
+
+
 def _units(documents: list[_ScannedDocument], passage_chars: int) -> list[_Unit]:
+    """Every document's units, as fresh copies: ranking writes coverage and score onto them."""
+
     units: list[_Unit] = []
     for document in documents:
-        name_terms = set(_content_terms(PurePosixPath(document.relative_path).stem))
-        heading_terms: set[str] = set()
-        # A plain-text document's short first line ("NORTHWIND FERRY COOPERATIVE") is its
-        # title until a markdown heading says otherwise. It is reported as provenance only;
-        # it does not change ranking.
-        heading_text: str | None = _plain_title(document.lines)
-        section: list[tuple[int, str]] = []
-        # A trailing heading marker closes the last section.
-        for line_number, line in [*enumerate(document.lines, start=1), (0, "#")]:
-            text = " ".join(line.split())
-            if not text.startswith("#"):
-                section.append((line_number, text))
-                continue
-            for line_start, line_end, passage in _passages(section, passage_chars):
-                terms = _content_terms(passage)
-                units.append(
-                    _Unit(
-                        document=document,
-                        line_start=line_start,
-                        line_end=line_end,
-                        text=passage,
-                        is_heading=False,
-                        terms=terms,
-                        context_terms=(heading_terms | name_terms) - set(terms),
-                        document_terms=heading_terms | name_terms,
-                        heading_text=heading_text,
-                    )
-                )
-            section = []
-            if line_number == 0:
-                break
-            heading_text = text.lstrip("#").strip()[:200] or None
-            terms = _content_terms(text)
-            heading_terms = set(terms)
+        key = (document.root_label, document.relative_path, document.content_sha256, passage_chars)
+        with _UNIT_CACHE_LOCK:
+            cached = _UNIT_CACHE.get(key)
+            if cached is not None:
+                _UNIT_CACHE.move_to_end(key)
+        if cached is None:
+            cached = _document_units(document, passage_chars)
+            with _UNIT_CACHE_LOCK:
+                _UNIT_CACHE[key] = cached
+                while len(_UNIT_CACHE) > _UNIT_CACHE_DOCUMENTS:
+                    _UNIT_CACHE.popitem(last=False)
+        units.extend(copy.copy(unit) for unit in cached)
+    return units
+
+
+def _document_units(document: _ScannedDocument, passage_chars: int) -> list[_Unit]:
+    units: list[_Unit] = []
+    name_terms = set(_content_terms(PurePosixPath(document.relative_path).stem))
+    heading_terms: set[str] = set()
+    # A plain-text document's short first line ("NORTHWIND FERRY COOPERATIVE") is its
+    # title until a markdown heading says otherwise. It is reported as provenance only;
+    # it does not change ranking.
+    heading_text: str | None = _plain_title(document.lines)
+    section: list[tuple[int, str]] = []
+    # A trailing heading marker closes the last section.
+    for line_number, line in [*enumerate(document.lines, start=1), (0, "#")]:
+        text = " ".join(line.split())
+        if not text.startswith("#"):
+            section.append((line_number, text))
+            continue
+        for line_start, line_end, passage in _passages(section, passage_chars):
+            terms = _content_terms(passage)
             units.append(
                 _Unit(
                     document=document,
-                    line_start=line_number,
-                    line_end=line_number,
-                    text=text,
-                    is_heading=True,
+                    line_start=line_start,
+                    line_end=line_end,
+                    text=passage,
+                    is_heading=False,
                     terms=terms,
-                    context_terms=name_terms - heading_terms,
+                    context_terms=(heading_terms | name_terms) - set(terms),
                     document_terms=heading_terms | name_terms,
                     heading_text=heading_text,
                 )
             )
+        section = []
+        if line_number == 0:
+            break
+        heading_text = text.lstrip("#").strip()[:200] or None
+        terms = _content_terms(text)
+        heading_terms = set(terms)
+        units.append(
+            _Unit(
+                document=document,
+                line_start=line_number,
+                line_end=line_number,
+                text=text,
+                is_heading=True,
+                terms=terms,
+                context_terms=name_terms - heading_terms,
+                document_terms=heading_terms | name_terms,
+                heading_text=heading_text,
+            )
+        )
     return units
 
 

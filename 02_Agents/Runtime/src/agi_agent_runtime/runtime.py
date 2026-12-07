@@ -241,6 +241,11 @@ _FOLLOW_UP_ROUNDS = {
 }
 # Placed before passages the host shows when no model answer passed its checks. The
 # wording is an uncertainty statement, so the grader does not treat it as a claim.
+# The whole question goes to the document search, not its first 200 characters: long
+# questions often open with instructions ("We want to calculate a financial metric...") and
+# name the company or year only near the end. Cutting at 200 lost the subject in 5 of 52
+# FinanceBench questions; the full question found the answer passage in 21 of 52, not 14.
+DOCUMENT_QUERY_CHARS = 1000
 FALLBACK_NOTE = (
     "An answer could not be verified, so here are the retrieved passages that best "
     "match the question:"
@@ -327,6 +332,8 @@ class _RunState:
     composition_note: str | None = None
     observed_result_count: int = 0
     dispatch_blocked: bool = False
+    # Set when a budget ran out after the run had something to show (see _finish_on_budget).
+    budget_stopped: bool = False
 
     def add_model_call(self, usage: ModelUsage, telemetry: dict[str, Any] | None) -> None:
         # A step with no model call (host plan, unreadable output) has no usage to add; an
@@ -454,18 +461,7 @@ class AgentRuntime:
             await self._tool_stage(state)
             await self._answer_stage(state)
             await self._final_evaluation(state)
-            state.response = AgentResponse(
-                request_id=request.request_id,
-                run_id=state.run_id,
-                status=RunStatus.COMPLETED,
-                answer=state.answer_text,
-                evidence=state.evidence,
-                citations=state.citations,
-                evaluation=state.evaluation,
-                errors=state.errors,
-            )
-            await self._store.save(self._state_record(state, RunStatus.COMPLETED))
-            return state.response
+            return await self._complete(state)
         except BudgetExceeded as exc:
             state.errors.append(
                 ErrorDetail(
@@ -475,6 +471,8 @@ class AgentRuntime:
                     retryable=False,
                 )
             )
+            if await self._finish_on_budget(state):
+                return await self._complete(state)
             await self._persist_failure(
                 state, "The research run stopped because its configured budget was exhausted."
             )
@@ -494,6 +492,67 @@ class AgentRuntime:
             )
             await self._persist_failure(state, "The research run could not be completed safely.")
             raise RuntimeExecutionError(state.run_id) from exc
+
+    async def _complete(self, state: _RunState) -> AgentResponse:
+        state.response = AgentResponse(
+            request_id=state.request.request_id,
+            run_id=state.run_id,
+            status=RunStatus.COMPLETED,
+            answer=state.answer_text,
+            evidence=state.evidence,
+            citations=state.citations,
+            evaluation=state.evaluation,
+            errors=state.errors,
+        )
+        await self._store.save(self._state_record(state, RunStatus.COMPLETED))
+        return state.response
+
+    async def _finish_on_budget(self, state: _RunState) -> bool:
+        """When a budget runs out after the run has an answer or evidence, finish with that
+        instead of discarding it. Optional passes (a correction, a follow-up search) on long
+        documents can outgrow the context window or the time limit; the work already done
+        is still graded, never better than partial, since the run did not finish its own
+        checks. False when there is nothing to show, so the run fails as before."""
+
+        if state.plan is None or state.budget_stopped:
+            return False
+        result = state.response_requirement_result
+        has_answer = bool(state.answer_text) and result is not None
+        settled = has_answer and (result.valid or state.answer_source == AnswerSource.HOST_FALLBACK)
+        use_passages = (
+            not settled
+            and bool(state.evidence)
+            and (not has_answer or _can_use_fallback_response(result))
+        )
+        if use_passages:
+            # As after a failed correction: the retrieved passages, labelled as such.
+            draft = _fallback_answer_draft(
+                goal=state.request.goal, evidence=state.evidence, requirements=state.requirements
+            )
+            self._apply_answer(state, draft, AnswerSource.HOST_FALLBACK, correction_attempted=True)
+        elif not has_answer:
+            return False
+        # Otherwise the answer stands as it is, and its checks decide the verdict.
+        state.budget_stopped = True
+        state.host_actions.append({"action": "budget_stop", "reason": state.errors[-1].message})
+        await self._final_evaluation(state)
+        if state.evaluation.verdict == EvaluationVerdict.PASSED:
+            state.evaluation = state.evaluation.model_copy(
+                update={
+                    "verdict": EvaluationVerdict.PARTIAL,
+                    "rule_based_checks": [
+                        *state.evaluation.rule_based_checks,
+                        RuleBasedCheck(
+                            name="run_finished",
+                            passed=False,
+                            score=0.0,
+                            weight=0.0,
+                            details="The run stopped at its budget before finishing its checks.",
+                        ),
+                    ],
+                }
+            )
+        return True
 
     async def _plan_stage(self, state: _RunState) -> None:
         """Plan (or host plan for tool-free tiers), validate, correct once, record denials."""
@@ -726,7 +785,7 @@ class AgentRuntime:
         """
 
         requirements = state.requirements
-        query = " ".join(state.request.goal.split())[:200].strip()
+        query = " ".join(state.request.goal.split())[:DOCUMENT_QUERY_CHARS].strip()
         if (
             not self._host_plan_search_questions
             or not self._routing_policy.allow_tools
@@ -774,7 +833,7 @@ class AgentRuntime:
             or state.requirements.maximum_tool_calls == 0
         ):
             return None
-        query = " ".join(state.request.goal.split())[:200].strip()
+        query = " ".join(state.request.goal.split())[:DOCUMENT_QUERY_CHARS].strip()
         if not query:
             return None
         return ToolCallDraft(
@@ -805,7 +864,7 @@ class AgentRuntime:
         proposed = any(item.tool_name == HOST_RETRIEVAL_TOOL for item in drafts)
         if not proposed and HOST_RETRIEVAL_TOOL not in requirements.required_capabilities:
             return None
-        query = " ".join(state.request.goal.split())[:200].strip()
+        query = " ".join(state.request.goal.split())[:DOCUMENT_QUERY_CHARS].strip()
         if not query:
             return None
         for item in drafts:
@@ -2183,7 +2242,7 @@ class AgentRuntime:
 
         assert state.plan is not None
         model_critique = None
-        if self._enable_model_critique and self._calls_left(state) >= 1:
+        if self._enable_model_critique and not state.budget_stopped and self._calls_left(state) >= 1:
             model_critique, usage, telemetry = await self._create_critique(
                 run_id=state.run_id,
                 request=state.request,
@@ -2252,15 +2311,24 @@ class AgentRuntime:
         # expected missing information or a retrieved passage says so itself, such an
         # answer is reported as partial, not passed. (Plans and refusals are not questions
         # about the documents, so their wording is not judged this way.)
+        # A question answered by searching the documents is a document question even when
+        # its requirements only named a calculation ("compute X from the cash flow
+        # statement"): FinanceBench answers saying "the evidence does not contain" figures
+        # that were in the filing passed because these checks were skipped.
         asks_documents = (
             HOST_RETRIEVAL_TOOL in state.requirements.required_capabilities
             or state.requirements.requires_grounding
+            or any(
+                item.tool_name == HOST_RETRIEVAL_TOOL and item.success for item in state.tool_results
+            )
         )
         absence = (
             unverified_absence(state.request.goal, state.answer_text, state.evidence)
             if evaluation.verdict == EvaluationVerdict.PASSED
             and asks_documents
             and not state.requirements.requires_uncertainty_statement
+            # The host already knows the documents lack it (a test case expecting "not stated").
+            and not (state.expectations is not None and state.expectations.expect_uncertainty)
             else None
         )
         if absence is not None:
