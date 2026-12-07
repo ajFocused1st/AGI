@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import re
 import webbrowser
 from collections.abc import AsyncIterator, Callable, Sequence
 from datetime import UTC, datetime, timedelta
@@ -25,8 +26,9 @@ from agi_contracts import AgentResponse
 from agi_knowledge import Library, SourceError
 from agi_memory import Conversation, ConversationBook, taught_fact_text
 from agi_monitoring import RunLogReader, benchmark_history, dashboard
+from agi_tools import ToolInputError
 from fastapi import Body, FastAPI, HTTPException, Query, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -38,6 +40,8 @@ from .settings import ProjectSettings, load_settings
 MAX_QUESTION_CHARACTERS = 4_000
 HISTORY_LIMIT = 40
 EXCERPT_CHARACTERS = 1_500
+# Lines shown above and below a cited passage in the source viewer.
+SOURCE_CONTEXT_LINES = 120
 _LOCAL_HOSTS = ("127.0.0.1", "localhost")
 
 EngineFactory = Callable[..., OperatorResearchEngine]
@@ -138,6 +142,7 @@ def run_payload(response: dict[str, Any], record: dict[str, Any] | None) -> dict
                 "tool": metadata.get("retrieval_tool"),
                 "source_type": metadata.get("source_type", "document"),
                 "cited": item.get("evidence_id") in cited,
+                **_openable(item, metadata),
             }
         )
     usage = record.get("usage") or {}
@@ -461,6 +466,58 @@ def create_app(console: Console, static_dir: Path | None = None) -> FastAPI:
         await console.reindex()
         return JSONResponse({"indexing": True})
 
+    @app.get("/api/source/file")
+    async def source_file(id: str = Query(min_length=3, max_length=1024)) -> FileResponse:
+        """A cited file itself, through the reader's root and path checks.
+
+        A PDF opens in the browser (the page adds "#page=N"); any other file is sent as
+        a download, so a document's own HTML or script never runs inside the console.
+        """
+
+        path = await _cited_file(console, id)
+        inline = path.suffix.casefold() == ".pdf"
+        return FileResponse(
+            path,
+            filename=path.name,
+            content_disposition_type="inline" if inline else "attachment",
+            headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"},
+        )
+
+    @app.get("/api/source/text")
+    async def source_text(
+        id: str = Query(min_length=3, max_length=1024),
+        start: int = Query(default=1, ge=1),
+        end: int | None = Query(default=None, ge=1),
+    ) -> JSONResponse:
+        """The text the search read from a cited file, around the cited lines."""
+
+        engine = await console.engine()
+        label, relative = _split_source_id(id)
+        if getattr(engine, "reader", None) is None:
+            raise HTTPException(status_code=404, detail="no documents are configured")
+        try:
+            _, _, content, _ = await asyncio.to_thread(engine.reader.full_text, label, relative)
+        except (ToolInputError, ValueError) as exc:
+            raise HTTPException(status_code=404, detail="file is unavailable") from exc
+        lines = content.splitlines()
+        end = max(end or start, start)
+        first = max(1, start - SOURCE_CONTEXT_LINES)
+        last = min(len(lines), end + SOURCE_CONTEXT_LINES)
+        return JSONResponse(
+            {
+                "id": id,
+                "name": relative.rsplit("/", 1)[-1],
+                "path": relative,
+                "pdf": relative.casefold().endswith(".pdf"),
+                "total_lines": len(lines),
+                "first_line": first,
+                "lines": lines[first - 1 : last],
+                "start": start,
+                "end": end,
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
     @app.get("/api/ask")
     async def ask(
         request: Request,
@@ -490,6 +547,65 @@ def create_app(console: Console, static_dir: Path | None = None) -> FastAPI:
     if folder.is_dir():
         app.mount("/", StaticFiles(directory=folder, html=True), name="console")
     return app
+
+
+_OPENABLE_TOOLS = {"read_only_file_search", "read_only_file_reader", "memory_recall"}
+_PAGE_LOCATOR = re.compile(r"^pages? (\d+)")
+
+
+def _openable(item: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
+    """Where a document passage sits, so the page can open its file there.
+
+    Only passages read from a document in an approved folder qualify (found by the
+    search or reader, or recalled from memory); web results, calculations and taught
+    facts have no file to open.
+    """
+
+    # The evidence id may be rewritten for unusual file names ("Q-04 (draft).xlsx"); its
+    # folder label is not, and the real path is kept in the metadata.
+    label = str(item.get("source_id") or "").partition(":")[0]
+    relative = str(metadata.get("relative_path") or "")
+    if (
+        metadata.get("retrieval_tool") not in _OPENABLE_TOOLS
+        or metadata.get("source_type", "document") != "document"
+        or not label
+        or not relative
+    ):
+        return {}
+    try:
+        start = int(metadata.get("line_start") or 1)
+        end = int(metadata.get("line_end") or start)
+    except (TypeError, ValueError):
+        start = end = 1
+    page = _PAGE_LOCATOR.match(str(item.get("locator") or ""))
+    return {
+        "open": {
+            "id": f"{label}:{relative}",
+            "start": start,
+            "end": max(end, start),
+            "page": int(page.group(1)) if page else None,
+        }
+    }
+
+
+def _split_source_id(source_id: str) -> tuple[str, str]:
+    """ "documents1:reports/q3.pdf" -> ("documents1", "reports/q3.pdf")."""
+
+    label, _, relative = source_id.partition(":")
+    if not label or not relative:
+        raise HTTPException(status_code=404, detail="file is unavailable")
+    return label, relative
+
+
+async def _cited_file(console: Console, source_id: str) -> Path:
+    engine = await console.engine()
+    label, relative = _split_source_id(source_id)
+    if getattr(engine, "reader", None) is None:
+        raise HTTPException(status_code=404, detail="no documents are configured")
+    try:
+        return await asyncio.to_thread(engine.reader.original_file, label, relative)
+    except (ToolInputError, ValueError) as exc:
+        raise HTTPException(status_code=404, detail="file is unavailable") from exc
 
 
 async def _ask_stream(

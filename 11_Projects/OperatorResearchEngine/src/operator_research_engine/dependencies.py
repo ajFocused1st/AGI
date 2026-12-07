@@ -229,6 +229,7 @@ def build_engine(
         runtime_root=settings.runtime_root,
         folders=folders,
         inventory=inventory,
+        reader=reader,
     )
 
 

@@ -327,3 +327,85 @@ class LibraryConsoleTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class _ReaderEngine(_FakeEngine):
+    """A fake engine whose reader is the real one, over a temporary folder."""
+
+    def __init__(self, observer, runtime_root: Path, documents: Path) -> None:
+        from agi_tools import ReadOnlyFileReader, ReadOnlyFileReaderConfig, SearchRoot
+
+        super().__init__(observer, runtime_root)
+        self.reader = ReadOnlyFileReader(
+            ReadOnlyFileReaderConfig(roots=(SearchRoot(label="documents1", path=documents),))
+        )
+
+
+class CitedSourceTests(unittest.TestCase):
+    """A cited passage opens in its document, through the reader's own safety checks."""
+
+    def setUp(self) -> None:
+        self._workspace = tempfile.TemporaryDirectory()
+        self._runtime = tempfile.TemporaryDirectory()
+        workspace = Path(self._workspace.name)
+        self.documents = workspace / "documents"
+        (self.documents / "reports").mkdir(parents=True)
+        (self.documents / "reports" / "stock.txt").write_text(
+            "\n".join(f"line {n}" for n in range(1, 401)), encoding="utf-8"
+        )
+        (self.documents / "page.html").write_text("<script>alert(1)</script>", encoding="utf-8")
+        (workspace / "secret.txt").write_text("outside the library", encoding="utf-8")
+        profile = workspace / "profile.yaml"
+        profile.write_text("id: researcher\n", encoding="utf-8")
+        runtime_root = Path(self._runtime.name)
+        settings = ProjectSettings(
+            workspace_root=workspace,
+            runtime_root=runtime_root,
+            profile_path=profile,
+            document_roots=(self.documents,),
+            ollama=OllamaSettings(model="fake"),
+        )
+
+        def factory(project_settings, *, observer):
+            return _ReaderEngine(observer, runtime_root, self.documents)
+
+        self.client = TestClient(create_app(Console(settings, engine_factory=factory), static_dir=workspace))
+
+    def tearDown(self) -> None:
+        self._workspace.cleanup()
+        self._runtime.cleanup()
+
+    def test_the_cited_lines_come_with_the_text_around_them(self) -> None:
+        reply = self.client.get("/api/source/text", params={"id": "documents1:reports/stock.txt", "start": 200, "end": 202})
+        self.assertEqual(reply.status_code, 200, reply.text)
+        data = reply.json()
+        self.assertEqual((data["start"], data["end"], data["total_lines"]), (200, 202, 400))
+        self.assertEqual(data["first_line"], 80)
+        self.assertEqual(data["lines"][200 - data["first_line"]], "line 200")
+        self.assertFalse(data["pdf"])
+
+    def test_only_files_inside_an_approved_folder_open(self) -> None:
+        for source in ("documents1:../secret.txt", "documents1:C:/Windows/win.ini", "other:stock.txt", "nocolon"):
+            self.assertEqual(self.client.get("/api/source/text", params={"id": source}).status_code, 404, source)
+            self.assertEqual(self.client.get("/api/source/file", params={"id": source}).status_code, 404, source)
+
+    def test_a_non_pdf_original_is_a_download_never_a_page(self) -> None:
+        reply = self.client.get("/api/source/file", params={"id": "documents1:page.html"})
+        self.assertEqual(reply.status_code, 200)
+        self.assertTrue(reply.headers["content-disposition"].startswith("attachment"))
+        self.assertEqual(reply.headers["x-content-type-options"], "nosniff")
+
+    def test_document_passages_say_where_to_open_them(self) -> None:
+        def item(tool, source_type="document", locator="pages 12-13"):
+            return {"evidence_id": "e", "source_id": "documents1:Q-04_draft_.pdf-1a2b3c4d5e", "source_path": "x",
+                    "locator": locator, "excerpt": "x",
+                    "metadata": {"retrieval_tool": tool, "source_type": source_type,
+                                 "relative_path": "Q-04 (draft).pdf", "line_start": 40, "line_end": 44}}
+
+        payload = run_payload({"run_id": "r", "answer": "a", "citations": [],
+                               "evidence": [item("read_only_file_search"), item("web_search", "web"),
+                                            item("calculator", locator=None)]}, None)
+        opened = [entry.get("open") for entry in payload["evidence"]]
+        # The real file name, not the id rewritten for the evidence contract.
+        self.assertEqual(opened[0], {"id": "documents1:Q-04 (draft).pdf", "start": 40, "end": 44, "page": 12})
+        self.assertEqual(opened[1:], [None, None])

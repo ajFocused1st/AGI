@@ -1,0 +1,23 @@
+/* Cited source viewer: numbered document lines, the cited ones marked. */
+
+.src-main { max-width: 980px; }
+.src-note { color: var(--muted); margin: 0 0 10px; }
+.src-card { position: relative; padding: 8px 0; overflow: auto; max-height: calc(100vh - 170px); min-height: 240px; }
+.src-lines { list-style: none; margin: 0; padding: 0; font-family: var(--mono); font-size: 13px; line-height: 1.55; }
+.src-line { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); gap: 12px; padding: 0 16px; border-left: 3px solid transparent; }
+.src-num { color: var(--muted); text-align: right; user-select: none; }
+.src-text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); }
+.src-line.cited { background: color-mix(in srgb, var(--sense) 14%, transparent); border-left-color: var(--sense); }
+.src-line.cited .src-text { color: var(--ink); }
+.src-line.page-mark .src-text { color: var(--brain); font-weight: 650; font-family: var(--sans); padding-top: 6px; }
+.source-page .vitals { flex-wrap: wrap; justify-content: flex-end; }
+.source-page .brand { min-width: 0; }
+.source-page .brand > div { min-width: 0; }
+.source-page .brand-name, .source-page .brand-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px) {
+  .source-page .topbar { flex-wrap: wrap; padding: 12px 16px; }
+  .source-page .brand { flex: 1 1 100%; max-width: 100%; }
+  .source-page .vitals { width: 100%; justify-content: flex-start; gap: 12px; }
+  .src-line { grid-template-columns: 3.6em minmax(0, 1fr); gap: 8px; padding: 0 10px; }
+  .src-lines { font-size: 12px; }
+}

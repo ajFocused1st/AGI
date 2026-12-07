@@ -321,6 +321,8 @@ button { font: inherit; color: inherit; }
 a.ev-source { color: var(--sense); text-decoration: none; }
 a.ev-source:hover, a.ev-source:focus-visible { text-decoration: underline; }
 .ev-loc { font-family: var(--mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; margin-left: auto; }
+a.ev-open { color: var(--sense); text-decoration: none; }
+a.ev-open:hover, a.ev-open:focus-visible { text-decoration: underline; }
 .ev-text { font-size: 13px; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; margin: 0; font-family: var(--sans); line-height: 1.5; }
 .badge { font: 600 10px var(--mono); text-transform: uppercase; letter-spacing: .05em; padding: 2px 6px; border-radius: 5px; background: color-mix(in srgb, var(--sense) 16%, transparent); color: var(--ink); flex: none; }
 .badge.computed { background: color-mix(in srgb, var(--grade) 18%, transparent); }

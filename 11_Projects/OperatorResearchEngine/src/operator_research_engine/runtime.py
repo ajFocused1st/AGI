@@ -10,7 +10,7 @@ from agi_agent_runtime import AgentRuntime, resolve_follow_up
 from agi_agent_runtime.requirement_defaults import infer_task_requirements
 from agi_contracts import AgentProfile, AgentRequest, AgentResponse, TaskRequirements
 from agi_memory import Conversation, FindingStore, RememberedPassage, TaughtFact
-from agi_tools import SkippedFile, search_scope
+from agi_tools import ReadOnlyFileReader, SkippedFile, search_scope
 
 _SKIP_REASONS = {
     "unsupported_type": "this file type cannot be searched yet",
@@ -31,6 +31,7 @@ class OperatorResearchEngine:
         runtime_root: Path | None = None,
         folders: tuple[dict[str, str], ...] = (),
         inventory: dict[str, dict[str, list]] | None = None,
+        reader: ReadOnlyFileReader | None = None,
     ) -> None:
         self._runtime = runtime
         self._profile = profile
@@ -45,6 +46,9 @@ class OperatorResearchEngine:
         self.folders = folders
         # Per folder label: files read and files skipped (with why), as of building.
         self.inventory = inventory or {}
+        # The document reader, so the console can open a cited file through the same
+        # root and path checks the model's reads go through.
+        self.reader = reader
         self.built_at = datetime.now(UTC).isoformat(timespec="seconds")
 
     def folder_labels(self) -> set[str]:

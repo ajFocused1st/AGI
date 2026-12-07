@@ -193,6 +193,21 @@ class ReadOnlyFileReader(BaseTool[ReadOnlyFileReaderInput, ReadOnlyFileReaderOut
         content, content_sha256 = file_content
         return root.label, safe_candidate.relative_to(root.path).as_posix(), content, content_sha256
 
+    def original_file(self, root_label: str, relative_path: str) -> Path:
+        """The resolved path of one readable file, with the same root and safety checks
+        as a read: for showing a person the cited file itself (a PDF at its page)."""
+
+        root = self._roots.get(root_label.casefold())
+        if root is None or not in_scope(root.label):
+            raise ToolInputError("unknown configured root label")
+        candidate = root.path.joinpath(*safe_relative_path(relative_path).split("/"))
+        safe_candidate = self._safe_resolved_file(candidate, root)
+        if safe_candidate is None:
+            raise ToolInputError("file is unavailable or outside the configured root")
+        if safe_candidate.suffix.casefold() not in self.config.allowed_extensions:
+            raise ToolInputError("file extension is not readable by this tool")
+        return safe_candidate
+
     def _read_sync(self, tool_input: ReadOnlyFileReaderInput) -> ReadOnlyFileReaderOutput:
         label, relative_path, content, content_sha256 = self.full_text(
             tool_input.root_label, tool_input.relative_path

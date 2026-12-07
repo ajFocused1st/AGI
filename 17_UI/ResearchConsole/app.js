@@ -834,10 +834,19 @@ function drawEvidence(evidence) {
         web
           ? el("a", { class: "ev-source", text: item.source, title: item.source, href: item.source, target: "_blank", rel: "noopener noreferrer" })
           : el("span", { class: "ev-source", text: item.source, title: item.source }),
-        item.locator ? el("span", { class: "ev-loc", text: item.locator }) : null),
+        item.open
+          ? el("a", { class: "ev-loc ev-open", text: `${item.locator || "open"} ↗`, href: sourceLink(item.open), target: "_blank", rel: "noopener", title: "Open this passage in its document" })
+          : item.locator ? el("span", { class: "ev-loc", text: item.locator }) : null),
       el("p", { class: "ev-text", text: item.excerpt }));
   }));
   section._evidence = evidence;
+}
+
+// The source viewer for a document passage: its lines marked, the original one click away.
+function sourceLink(open) {
+  const params = new URLSearchParams({ id: open.id, start: String(open.start), end: String(open.end) });
+  if (open.page) params.set("page", String(open.page));
+  return `source.html?${params}`;
 }
 
 function focusEvidence(id, file) {
