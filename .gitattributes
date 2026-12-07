@@ -1,0 +1,3 @@
+# Benchmark and test documents are hashed and cited by character position, so every
+# platform must read the exact bytes that were committed: no line-ending conversion.
+10_Benchmarks/Datasets/**/documents/** -text
