@@ -30,7 +30,12 @@ from .grading import grade, load_suite, strict_json
 
 WORKSPACE = Path(__file__).resolve().parents[5]
 DEFAULT_SUITE = WORKSPACE / "10_Benchmarks/Definitions/qwen_baseline_v1.json"
-DEFAULT_OUTPUT = Path(r"C:\AGI_Runtime\benchmark-results\qwen-baseline-v1")
+# Beside the workspace (C:\AGI -> C:\AGI_Runtime) unless AGI_RUNTIME_ROOT says otherwise.
+DEFAULT_OUTPUT = (
+    Path(os.environ.get("AGI_RUNTIME_ROOT") or WORKSPACE.parent / f"{WORKSPACE.name}_Runtime")
+    / "benchmark-results"
+    / "qwen-baseline-v1"
+)
 METRIC_FIELDS = (
     "done_reason", "prompt_eval_count", "eval_count", "total_duration",
     "load_duration", "prompt_eval_duration", "eval_duration",

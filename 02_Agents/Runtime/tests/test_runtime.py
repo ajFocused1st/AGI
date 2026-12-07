@@ -1275,8 +1275,11 @@ class AgentRuntimeTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("delete_file", record.response.answer)
 
     def test_store_rejects_source_workspace_location(self) -> None:
-        with self.assertRaises(ValueError):
-            AtomicJsonRunStore("C:\\AGI\\logs", forbidden_root="C:\\AGI")
+        with tempfile.TemporaryDirectory() as workspace:
+            with self.assertRaises(ValueError):
+                AtomicJsonRunStore(Path(workspace) / "logs", forbidden_root=workspace)
+            # Beside the workspace is fine (C:\AGI_Runtime next to C:\AGI).
+            AtomicJsonRunStore(Path(workspace + "_Runtime") / "logs", forbidden_root=workspace)
 
 
 if __name__ == "__main__":

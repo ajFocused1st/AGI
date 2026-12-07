@@ -8,14 +8,15 @@ exercised. The snapshot records what the runtime does with them; it is not a qua
 from __future__ import annotations
 
 import json
+import os
 import re
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import yaml
 from agi_agent_runtime import AgentRuntime, AtomicJsonRunStore, RuntimeExecutionError
+from agi_agent_runtime.runtime import _sha256_json
 from agi_contracts import (
     AgentProfile,
     AgentRequest,
@@ -35,6 +36,7 @@ from agi_tools import (
     SearchRoot,
     ToolRegistry,
 )
+from operator_research_engine.settings import load_profile
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[3]
 DEFINITION_PATH = WORKSPACE_ROOT / "10_Benchmarks" / "Definitions" / "live_reliability_v1.json"
@@ -187,9 +189,7 @@ class GoldenScriptedAdapter:
 
 
 def _profile() -> AgentProfile:
-    data = yaml.safe_load(PROFILE_PATH.read_text(encoding="utf-8"))
-    data["model"] = "golden-scripted"
-    return AgentProfile.model_validate(data)
+    return load_profile(PROFILE_PATH, WORKSPACE_ROOT).model_copy(update={"model": "golden-scripted"})
 
 
 def _registry(profile: AgentProfile) -> ToolRegistry:
@@ -227,7 +227,42 @@ async def run_case(case: dict[str, Any], logs_root: Path) -> dict[str, Any]:
     record = RunRecord.model_validate_json(
         (logs_root / str(run_id) / "run.json").read_text(encoding="utf-8")
     )
-    return normalize(record.model_dump(mode="json"))
+    return normalize(_portable(record.model_dump(mode="json"), profile, runtime_tools(profile)))
+
+
+def runtime_tools(profile: AgentProfile) -> dict[str, Any]:
+    return {name: definition.model_dump(mode="json") for name, definition in _registry(profile).tools.items()}
+
+
+def _portable(record: dict[str, Any], profile: AgentProfile, tools: dict[str, Any]) -> dict[str, Any]:
+    """The record with this clone's location taken out, so one snapshot holds on any machine.
+
+    The document root is absolute (C:\\AGI\\... here, /home/runner/... in CI), and the profile
+    and config hashes cover it. The hashes are first checked against this run's own profile
+    and tools, then recomputed over the workspace-relative form.
+    """
+
+    profile_json = profile.model_dump(mode="json")
+    if record["profile_hash"] != _sha256_json(profile_json):
+        raise AssertionError("profile_hash does not cover the profile this run used")
+    if record["config_hash"] != _sha256_json({"profile": profile_json, "tools": tools}):
+        raise AssertionError("config_hash does not cover the profile and tools this run used")
+    portable = _relative_to_workspace(record)
+    portable_profile = _relative_to_workspace(profile_json)
+    portable["profile_hash"] = _sha256_json(portable_profile)
+    portable["config_hash"] = _sha256_json({"profile": portable_profile, "tools": tools})
+    return portable
+
+
+def _relative_to_workspace(value: Any) -> Any:
+    root = str(WORKSPACE_ROOT)
+    if isinstance(value, dict):
+        return {key: _relative_to_workspace(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_relative_to_workspace(item) for item in value]
+    if isinstance(value, str) and (value == root or value.startswith(root + os.sep)):
+        return "<workspace>" + value[len(root):].replace(os.sep, "/")
+    return value
 
 
 async def run_all() -> dict[str, Any]:

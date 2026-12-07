@@ -11,7 +11,7 @@ permissions:
   - filesystem.search.readonly
   - filesystem.read.readonly
 allowed_document_roots:
-  - C:\AGI\10_Benchmarks\Datasets\veyra_v1\documents
+  - 10_Benchmarks/Datasets/veyra_v1/documents
 max_steps: 8
 max_tool_calls: 8
 approval_policy:

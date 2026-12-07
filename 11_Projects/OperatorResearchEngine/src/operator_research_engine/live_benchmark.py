@@ -28,12 +28,14 @@ from agi_contracts import RunRecord, TaskRequirements
 from agi_evaluation import canonical_dates, contains_uncertainty_statement
 
 from .dependencies import build_engine
-from .settings import ProjectSettings, load_settings
+from .settings import ProjectSettings, default_runtime_root, load_settings
 
 
 BENCHMARK_ID = "live-reliability-v1"
 MODEL_ANSWER_SOURCES = frozenset({"model", "model_correction"})
-DEFAULT_OUTPUT_ROOT = Path(r"C:\AGI_Runtime\benchmark-results\live-reliability-v1")
+DEFAULT_OUTPUT_ROOT = (
+    default_runtime_root(Path(__file__).resolve().parents[4]) / "benchmark-results" / BENCHMARK_ID
+)
 EXIT_ENVIRONMENT_ERROR = 1
 EXIT_QUALITY_GATE_FAILURE = 2
 IMMUTABLE_BASELINE = {

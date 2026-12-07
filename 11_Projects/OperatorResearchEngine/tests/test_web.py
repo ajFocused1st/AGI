@@ -389,6 +389,15 @@ class CitedSourceTests(unittest.TestCase):
             self.assertEqual(self.client.get("/api/source/text", params={"id": source}).status_code, 404, source)
             self.assertEqual(self.client.get("/api/source/file", params={"id": source}).status_code, 404, source)
 
+    def test_another_website_cannot_open_or_probe_cited_files(self) -> None:
+        source = {"id": "documents1:reports/stock.txt"}
+        for path in ("/api/source/text", "/api/source/file"):
+            for headers in ({"Sec-Fetch-Site": "cross-site"}, {"Origin": "http://evil.example"}):
+                self.assertEqual(self.client.get(path, params=source, headers=headers).status_code, 403, (path, headers))
+            # The console's own pages, and a link typed or bookmarked, still open it.
+            for headers in ({"Sec-Fetch-Site": "same-origin"}, {"Sec-Fetch-Site": "none"}):
+                self.assertEqual(self.client.get(path, params=source, headers=headers).status_code, 200, (path, headers))
+
     def test_a_non_pdf_original_is_a_download_never_a_page(self) -> None:
         reply = self.client.get("/api/source/file", params={"id": "documents1:page.html"})
         self.assertEqual(reply.status_code, 200)

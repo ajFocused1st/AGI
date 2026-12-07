@@ -122,7 +122,7 @@ $Directories = @(
     '03_Cognition\DecisionMaking', '03_Cognition\Uncertainty',
     '03_Cognition\SelfCorrection',
     '04_Memory\Contracts', '04_Memory\Working', '04_Memory\LongTerm',
-    '04_Memory\Retrieval', '04_Memory\Policies', '04_Memory\Tests',
+    '04_Memory\Retrieval', '04_Memory\Policies', '04_Memory\tests',
     '05_Knowledge\Sources', '05_Knowledge\Ingestion', '05_Knowledge\Indexing',
     '05_Knowledge\Retrieval', '05_Knowledge\Citations', '05_Knowledge\Evaluation',
     '06_Tools\Registry', '06_Tools\Browser', '06_Tools\Search',
@@ -310,6 +310,10 @@ httpx
 requests
 pytest
 ruff
+PyYAML
+jsonschema
+pypdf
+openpyxl
 '@
 New-SafeFile -Path (Join-Path $Root 'requirements-base.txt') -Content ($Requirements.TrimStart() + "`r`n")
 

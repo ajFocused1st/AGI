@@ -1,9 +1,8 @@
 environment: development
 model_provider: ollama
-runtime_root: C:\AGI_Runtime
-profile_path: C:\AGI\02_Agents\Profiles\researcher_real.yaml
+profile_path: 02_Agents/Profiles/researcher_real.yaml
 document_roots:
-  - C:\AGI\12_Documents\real_v1
+  - 12_Documents/real_v1
 ollama:
   base_url: http://127.0.0.1:11434
   model: qwen3.5:9b

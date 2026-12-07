@@ -1,9 +1,8 @@
 environment: development
 model_provider: ollama
-runtime_root: C:\AGI_Runtime
-profile_path: C:\AGI\02_Agents\Profiles\researcher.yaml
+profile_path: 02_Agents/Profiles/researcher.yaml
 document_roots:
-  - C:\AGI\10_Benchmarks\Datasets\operator_research_v1\documents
+  - 10_Benchmarks/Datasets/operator_research_v1/documents
 ollama:
   base_url: http://127.0.0.1:11434
   model: ""

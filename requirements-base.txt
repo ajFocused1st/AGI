@@ -7,3 +7,7 @@ httpx
 requests
 pytest
 ruff
+PyYAML
+jsonschema
+pypdf
+openpyxl

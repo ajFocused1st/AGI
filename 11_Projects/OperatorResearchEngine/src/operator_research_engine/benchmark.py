@@ -15,9 +15,8 @@ from time import perf_counter
 from typing import Any
 from uuid import uuid4
 
-import yaml
 from agi_agent_runtime import AgentRuntime, AtomicJsonRunStore
-from agi_contracts import AgentProfile, AgentRequest, ModelRequest, ModelResponse, ModelUsage, RunRecord
+from agi_contracts import AgentRequest, ModelRequest, ModelResponse, ModelUsage, RunRecord
 from agi_evaluation import EvaluationExpectations, RuleBasedEvaluator
 from agi_tools import (
     Calculator,
@@ -26,6 +25,8 @@ from agi_tools import (
     SearchRoot,
     ToolRegistry,
 )
+
+from .settings import default_runtime_root, load_profile
 
 
 class DeterministicResearchAdapter:
@@ -203,7 +204,7 @@ def _separate_tool_calls(value: dict[str, object]) -> dict[str, object]:
 async def run_benchmark() -> tuple[int, Path]:
     project_root = Path(__file__).resolve().parents[2]
     workspace_root = project_root.parents[1]
-    runtime_root = Path(os.environ.get("AGI_RUNTIME_ROOT", r"C:\AGI_Runtime")).resolve()
+    runtime_root = default_runtime_root(workspace_root)
     if _is_within(runtime_root, workspace_root):
         raise ValueError("benchmark output must remain outside the source workspace")
 
@@ -211,9 +212,7 @@ async def run_benchmark() -> tuple[int, Path]:
     dataset_root = workspace_root / "10_Benchmarks" / "Datasets" / "operator_research_v1"
     profile_path = workspace_root / "02_Agents" / "Profiles" / "researcher.yaml"
     definition = json.loads(definition_path.read_text(encoding="utf-8"))
-    profile_data = yaml.safe_load(profile_path.read_text(encoding="utf-8"))
-    profile_data["model"] = "scripted-benchmark-v1"
-    profile = AgentProfile.model_validate(profile_data)
+    profile = load_profile(profile_path, workspace_root).model_copy(update={"model": "scripted-benchmark-v1"})
     dataset_hash = _tree_hash(dataset_root)
 
     execution_id = f"{datetime.now(UTC).strftime('%Y-%m-%d_%H%M%S')}_{uuid4().hex[:8]}"

@@ -8,7 +8,9 @@ version = "0.1.0"
 description = "Calculator and table maths"
 requires-python = ">=3.11"
 dependencies = [
+    "agi-contracts>=0.1.0",
     "agi-filesystem>=0.1.0",
+    "agi-tool-core>=0.1.0",
     "pydantic>=2.7,<3",
 ]
 

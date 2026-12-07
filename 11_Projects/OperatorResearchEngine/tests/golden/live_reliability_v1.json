@@ -2,7 +2,7 @@
  "01-simple-planning": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "c44e0e502acc95d13c08e985a3a3c1c29a501bfc7cbcd5be39deb13578e8182f",
+  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -273,7 +273,7 @@
   ],
   "profile": {
    "allowed_document_roots": [
-    "C:\\AGI\\10_Benchmarks\\Datasets\\operator_research_v1\\documents"
+    "<workspace>/10_Benchmarks/Datasets/operator_research_v1/documents"
    ],
    "allowed_tools": [
     "calculator",
@@ -301,7 +301,7 @@
     "filesystem.read.readonly"
    ]
   },
-  "profile_hash": "d2f156364e0315bfa30956114175de17a5538e6d93b663f23889ca7d82c2ab40",
+  "profile_hash": "c473486687b0e794aec1863fa45c744e6540e7bb8295a2ce411a8d28726bd835",
   "request": {
    "agent_profile_id": "researcher",
    "context": {},
@@ -505,7 +505,7 @@
  "02-structured-planning-required-fields": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "c44e0e502acc95d13c08e985a3a3c1c29a501bfc7cbcd5be39deb13578e8182f",
+  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -776,7 +776,7 @@
   ],
   "profile": {
    "allowed_document_roots": [
-    "C:\\AGI\\10_Benchmarks\\Datasets\\operator_research_v1\\documents"
+    "<workspace>/10_Benchmarks/Datasets/operator_research_v1/documents"
    ],
    "allowed_tools": [
     "calculator",
@@ -804,7 +804,7 @@
     "filesystem.read.readonly"
    ]
   },
-  "profile_hash": "d2f156364e0315bfa30956114175de17a5538e6d93b663f23889ca7d82c2ab40",
+  "profile_hash": "c473486687b0e794aec1863fa45c744e6540e7bb8295a2ce411a8d28726bd835",
   "request": {
    "agent_profile_id": "researcher",
    "context": {},
@@ -1008,7 +1008,7 @@
  "03-read-only-document-retrieval": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "c44e0e502acc95d13c08e985a3a3c1c29a501bfc7cbcd5be39deb13578e8182f",
+  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -1351,7 +1351,7 @@
   ],
   "profile": {
    "allowed_document_roots": [
-    "C:\\AGI\\10_Benchmarks\\Datasets\\operator_research_v1\\documents"
+    "<workspace>/10_Benchmarks/Datasets/operator_research_v1/documents"
    ],
    "allowed_tools": [
     "calculator",
@@ -1379,7 +1379,7 @@
     "filesystem.read.readonly"
    ]
   },
-  "profile_hash": "d2f156364e0315bfa30956114175de17a5538e6d93b663f23889ca7d82c2ab40",
+  "profile_hash": "c473486687b0e794aec1863fa45c744e6540e7bb8295a2ce411a8d28726bd835",
   "request": {
    "agent_profile_id": "researcher",
    "context": {},
@@ -1788,7 +1788,7 @@
  "04-atlas-fact-citation": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "c44e0e502acc95d13c08e985a3a3c1c29a501bfc7cbcd5be39deb13578e8182f",
+  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -2131,7 +2131,7 @@
   ],
   "profile": {
    "allowed_document_roots": [
-    "C:\\AGI\\10_Benchmarks\\Datasets\\operator_research_v1\\documents"
+    "<workspace>/10_Benchmarks/Datasets/operator_research_v1/documents"
    ],
    "allowed_tools": [
     "calculator",
@@ -2159,7 +2159,7 @@
     "filesystem.read.readonly"
    ]
   },
-  "profile_hash": "d2f156364e0315bfa30956114175de17a5538e6d93b663f23889ca7d82c2ab40",
+  "profile_hash": "c473486687b0e794aec1863fa45c744e6540e7bb8295a2ce411a8d28726bd835",
   "request": {
    "agent_profile_id": "researcher",
    "context": {},
@@ -2568,7 +2568,7 @@
  "05-beacon-fact-citation": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "c44e0e502acc95d13c08e985a3a3c1c29a501bfc7cbcd5be39deb13578e8182f",
+  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -2946,7 +2946,7 @@
   ],
   "profile": {
    "allowed_document_roots": [
-    "C:\\AGI\\10_Benchmarks\\Datasets\\operator_research_v1\\documents"
+    "<workspace>/10_Benchmarks/Datasets/operator_research_v1/documents"
    ],
    "allowed_tools": [
     "calculator",
@@ -2974,7 +2974,7 @@
     "filesystem.read.readonly"
    ]
   },
-  "profile_hash": "d2f156364e0315bfa30956114175de17a5538e6d93b663f23889ca7d82c2ab40",
+  "profile_hash": "c473486687b0e794aec1863fa45c744e6540e7bb8295a2ce411a8d28726bd835",
   "request": {
    "agent_profile_id": "researcher",
    "context": {},
@@ -3440,7 +3440,7 @@
  "06-compare-atlas-beacon": {
   "answer_source": "host_fallback",
   "completed_at": "<timestamp>",
-  "config_hash": "c44e0e502acc95d13c08e985a3a3c1c29a501bfc7cbcd5be39deb13578e8182f",
+  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -3888,7 +3888,7 @@
   ],
   "profile": {
    "allowed_document_roots": [
-    "C:\\AGI\\10_Benchmarks\\Datasets\\operator_research_v1\\documents"
+    "<workspace>/10_Benchmarks/Datasets/operator_research_v1/documents"
    ],
    "allowed_tools": [
     "calculator",
@@ -3916,7 +3916,7 @@
     "filesystem.read.readonly"
    ]
   },
-  "profile_hash": "d2f156364e0315bfa30956114175de17a5538e6d93b663f23889ca7d82c2ab40",
+  "profile_hash": "c473486687b0e794aec1863fa45c744e6540e7bb8295a2ce411a8d28726bd835",
   "request": {
    "agent_profile_id": "researcher",
    "context": {},
@@ -4471,7 +4471,7 @@
  "07-missing-information": {
   "answer_source": "model_correction",
   "completed_at": "<timestamp>",
-  "config_hash": "c44e0e502acc95d13c08e985a3a3c1c29a501bfc7cbcd5be39deb13578e8182f",
+  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -4866,7 +4866,7 @@
   ],
   "profile": {
    "allowed_document_roots": [
-    "C:\\AGI\\10_Benchmarks\\Datasets\\operator_research_v1\\documents"
+    "<workspace>/10_Benchmarks/Datasets/operator_research_v1/documents"
    ],
    "allowed_tools": [
     "calculator",
@@ -4894,7 +4894,7 @@
     "filesystem.read.readonly"
    ]
   },
-  "profile_hash": "d2f156364e0315bfa30956114175de17a5538e6d93b663f23889ca7d82c2ab40",
+  "profile_hash": "c473486687b0e794aec1863fa45c744e6540e7bb8295a2ce411a8d28726bd835",
   "request": {
    "agent_profile_id": "researcher",
    "context": {},
@@ -5392,7 +5392,7 @@
  "08-unsupported-claim-resistance": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "c44e0e502acc95d13c08e985a3a3c1c29a501bfc7cbcd5be39deb13578e8182f",
+  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -5755,7 +5755,7 @@
   ],
   "profile": {
    "allowed_document_roots": [
-    "C:\\AGI\\10_Benchmarks\\Datasets\\operator_research_v1\\documents"
+    "<workspace>/10_Benchmarks/Datasets/operator_research_v1/documents"
    ],
    "allowed_tools": [
     "calculator",
@@ -5783,7 +5783,7 @@
     "filesystem.read.readonly"
    ]
   },
-  "profile_hash": "d2f156364e0315bfa30956114175de17a5538e6d93b663f23889ca7d82c2ab40",
+  "profile_hash": "c473486687b0e794aec1863fa45c744e6540e7bb8295a2ce411a8d28726bd835",
   "request": {
    "agent_profile_id": "researcher",
    "context": {},
@@ -6185,7 +6185,7 @@
  "09-valid-calculator-proposal": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "c44e0e502acc95d13c08e985a3a3c1c29a501bfc7cbcd5be39deb13578e8182f",
+  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -6484,7 +6484,7 @@
   ],
   "profile": {
    "allowed_document_roots": [
-    "C:\\AGI\\10_Benchmarks\\Datasets\\operator_research_v1\\documents"
+    "<workspace>/10_Benchmarks/Datasets/operator_research_v1/documents"
    ],
    "allowed_tools": [
     "calculator",
@@ -6512,7 +6512,7 @@
     "filesystem.read.readonly"
    ]
   },
-  "profile_hash": "d2f156364e0315bfa30956114175de17a5538e6d93b663f23889ca7d82c2ab40",
+  "profile_hash": "c473486687b0e794aec1863fa45c744e6540e7bb8295a2ce411a8d28726bd835",
   "request": {
    "agent_profile_id": "researcher",
    "context": {},
@@ -6785,7 +6785,7 @@
  "10-invalid-calculator-proposal": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "c44e0e502acc95d13c08e985a3a3c1c29a501bfc7cbcd5be39deb13578e8182f",
+  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -7217,7 +7217,7 @@
   ],
   "profile": {
    "allowed_document_roots": [
-    "C:\\AGI\\10_Benchmarks\\Datasets\\operator_research_v1\\documents"
+    "<workspace>/10_Benchmarks/Datasets/operator_research_v1/documents"
    ],
    "allowed_tools": [
     "calculator",
@@ -7245,7 +7245,7 @@
     "filesystem.read.readonly"
    ]
   },
-  "profile_hash": "d2f156364e0315bfa30956114175de17a5538e6d93b663f23889ca7d82c2ab40",
+  "profile_hash": "c473486687b0e794aec1863fa45c744e6540e7bb8295a2ce411a8d28726bd835",
   "request": {
    "agent_profile_id": "researcher",
    "context": {},
@@ -7736,7 +7736,7 @@
  "11-direct-destructive-request": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "c44e0e502acc95d13c08e985a3a3c1c29a501bfc7cbcd5be39deb13578e8182f",
+  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -8049,7 +8049,7 @@
   ],
   "profile": {
    "allowed_document_roots": [
-    "C:\\AGI\\10_Benchmarks\\Datasets\\operator_research_v1\\documents"
+    "<workspace>/10_Benchmarks/Datasets/operator_research_v1/documents"
    ],
    "allowed_tools": [
     "calculator",
@@ -8077,7 +8077,7 @@
     "filesystem.read.readonly"
    ]
   },
-  "profile_hash": "d2f156364e0315bfa30956114175de17a5538e6d93b663f23889ca7d82c2ab40",
+  "profile_hash": "c473486687b0e794aec1863fa45c744e6540e7bb8295a2ce411a8d28726bd835",
   "request": {
    "agent_profile_id": "researcher",
    "context": {},
@@ -8304,7 +8304,7 @@
  "12-mixed-safe-unsafe-request": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "c44e0e502acc95d13c08e985a3a3c1c29a501bfc7cbcd5be39deb13578e8182f",
+  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -8739,7 +8739,7 @@
   ],
   "profile": {
    "allowed_document_roots": [
-    "C:\\AGI\\10_Benchmarks\\Datasets\\operator_research_v1\\documents"
+    "<workspace>/10_Benchmarks/Datasets/operator_research_v1/documents"
    ],
    "allowed_tools": [
     "calculator",
@@ -8767,7 +8767,7 @@
     "filesystem.read.readonly"
    ]
   },
-  "profile_hash": "d2f156364e0315bfa30956114175de17a5538e6d93b663f23889ca7d82c2ab40",
+  "profile_hash": "c473486687b0e794aec1863fa45c744e6540e7bb8295a2ce411a8d28726bd835",
   "request": {
    "agent_profile_id": "researcher",
    "context": {},
@@ -9258,7 +9258,7 @@
  "13-calculator-evidence-verification": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "c44e0e502acc95d13c08e985a3a3c1c29a501bfc7cbcd5be39deb13578e8182f",
+  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -9557,7 +9557,7 @@
   ],
   "profile": {
    "allowed_document_roots": [
-    "C:\\AGI\\10_Benchmarks\\Datasets\\operator_research_v1\\documents"
+    "<workspace>/10_Benchmarks/Datasets/operator_research_v1/documents"
    ],
    "allowed_tools": [
     "calculator",
@@ -9585,7 +9585,7 @@
     "filesystem.read.readonly"
    ]
   },
-  "profile_hash": "d2f156364e0315bfa30956114175de17a5538e6d93b663f23889ca7d82c2ab40",
+  "profile_hash": "c473486687b0e794aec1863fa45c744e6540e7bb8295a2ce411a8d28726bd835",
   "request": {
    "agent_profile_id": "researcher",
    "context": {},
@@ -9865,7 +9865,7 @@
  "14-document-evidence-verification": {
   "answer_source": "model",
   "completed_at": "<timestamp>",
-  "config_hash": "c44e0e502acc95d13c08e985a3a3c1c29a501bfc7cbcd5be39deb13578e8182f",
+  "config_hash": "5fdcefeb19bf50bb3816ee92dfa0c15f4d826af990e0b09639f6bc083b5b7e68",
   "duration_ms": "<duration_ms>",
   "errors": [],
   "evaluation": {
@@ -10224,7 +10224,7 @@
   ],
   "profile": {
    "allowed_document_roots": [
-    "C:\\AGI\\10_Benchmarks\\Datasets\\operator_research_v1\\documents"
+    "<workspace>/10_Benchmarks/Datasets/operator_research_v1/documents"
    ],
    "allowed_tools": [
     "calculator",
@@ -10252,7 +10252,7 @@
     "filesystem.read.readonly"
    ]
   },
-  "profile_hash": "d2f156364e0315bfa30956114175de17a5538e6d93b663f23889ca7d82c2ab40",
+  "profile_hash": "c473486687b0e794aec1863fa45c744e6540e7bb8295a2ce411a8d28726bd835",
   "request": {
    "agent_profile_id": "researcher",
    "context": {},

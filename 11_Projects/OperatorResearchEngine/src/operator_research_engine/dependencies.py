@@ -3,16 +3,15 @@
 from __future__ import annotations
 
 import re
+import threading
 from pathlib import Path
 
-import yaml
 from agi_agent_runtime import (
     AgentRuntime,
     AtomicJsonRunStore,
     run_host_precheck,
     get_routing_policy,
 )
-from agi_contracts import AgentProfile
 from agi_knowledge import LibrarySource
 from agi_evaluation import RuleBasedEvaluator
 from agi_memory import FindingStore, MemoryRecall, MemoryRecallConfig
@@ -36,7 +35,35 @@ from agi_tools import (
 
 from .observe import ObservedModelAdapter, ObservedToolExecutor, RunObserver
 from .runtime import OperatorResearchEngine
-from .settings import ProjectSettings
+from .settings import ProjectSettings, load_profile
+
+
+class SharedCaches:
+    """One passage embedder and one document extractor, shared by engines built from it.
+
+    The console builds an engine per reasoning tier; without this each would load its own
+    copy of the embedding cache (tens of MB of vectors) into memory. Keyed by what decides
+    their contents, so engines built from different settings never share by mistake.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._embedders: dict[tuple[object, ...], OllamaPassageEmbedder | None] = {}
+        self._extractors: dict[Path, DocumentTextExtractor] = {}
+
+    def embedder(self, settings: ProjectSettings) -> OllamaPassageEmbedder | None:
+        key = (settings.retrieval.embedding_model, settings.ollama.base_url, settings.runtime_root)
+        with self._lock:
+            if key not in self._embedders:
+                self._embedders[key] = _embedder(settings)
+            return self._embedders[key]
+
+    def extractor(self, settings: ProjectSettings) -> DocumentTextExtractor:
+        cache_dir = settings.runtime_root / "cache" / "documents"
+        with self._lock:
+            if cache_dir not in self._extractors:
+                self._extractors[cache_dir] = DocumentTextExtractor(cache_dir=cache_dir)
+            return self._extractors[cache_dir]
 
 
 def build_engine(
@@ -44,13 +71,17 @@ def build_engine(
     *,
     observer: RunObserver | None = None,
     library: tuple[LibrarySource, ...] = (),
+    shared: SharedCaches | None = None,
 ) -> OperatorResearchEngine:
     """Bind the one-model, two-tool first slice without hidden fallbacks.
 
     An observer, when given, is told of each model and tool call as it happens (for a
     live display); it sees the calls but never changes them. ``library`` adds the folders
     the user approved in the console's Library (agi_knowledge) to the config's own.
+    ``shared`` lets several engines (one per tier) use one embedder and extractor.
     """
+
+    shared = shared or SharedCaches()
 
     routing_policy = get_routing_policy(settings.reasoning_tier)
     if settings.model_provider == "ollama":
@@ -89,7 +120,7 @@ def build_engine(
     else:
         raise ValueError(f"Unsupported model provider: {settings.model_provider}")
     provider_settings = settings.ollama if settings.model_provider == "ollama" else settings.runpod
-    profile = _load_profile(settings.profile_path).model_copy(update={"model": model_name})
+    profile = load_profile(settings.profile_path, settings.workspace_root).model_copy(update={"model": model_name})
     # The web needs both: the profile allowing web_search and the config switching it on.
     use_web = settings.web.enabled and WEB_SEARCH_TOOL in profile.allowed_tools
     if use_web and settings.web.api_key is None:
@@ -143,8 +174,8 @@ def build_engine(
         for root in document_roots
     )
     # PDF and Word text is extracted once and cached by file hash, outside the workspace.
-    extractor = DocumentTextExtractor(cache_dir=settings.runtime_root / "cache" / "documents")
-    embedder = _embedder(settings)
+    extractor = shared.extractor(settings)
+    embedder = shared.embedder(settings)
     search = ReadOnlyFileSearch(
         ReadOnlyFileSearchConfig(roots=document_roots),
         embedder=embedder,
@@ -247,10 +278,3 @@ def _embedder(settings: ProjectSettings) -> OllamaPassageEmbedder | None:
         model=model,
         cache_path=settings.runtime_root / "cache" / f"embeddings-{safe_name}.json",
     )
-
-
-def _load_profile(path: Path) -> AgentProfile:
-    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    if not isinstance(raw, dict):
-        raise ValueError("agent profile must be a mapping")
-    return AgentProfile.model_validate(raw)

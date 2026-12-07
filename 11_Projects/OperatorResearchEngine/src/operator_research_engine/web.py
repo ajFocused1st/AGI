@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import functools
 import json
 import re
 import webbrowser
@@ -32,7 +33,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .dependencies import build_engine
+from .dependencies import SharedCaches, build_engine
 from .observe import RunObserver
 from .runtime import OperatorResearchEngine
 from .settings import ProjectSettings, load_settings
@@ -50,10 +51,13 @@ EngineFactory = Callable[..., OperatorResearchEngine]
 class Console:
     """One engine per reasoning tier, built on first use and shared by all questions."""
 
-    def __init__(self, settings: ProjectSettings, engine_factory: EngineFactory = build_engine) -> None:
+    def __init__(self, settings: ProjectSettings, engine_factory: EngineFactory | None = None) -> None:
         self.settings = settings
         self.observer = RunObserver()
-        self._factory = engine_factory
+        # Every tier's engine uses one embedder and one extractor: their caches are loaded
+        # into memory once, not once per tier, and survive a library re-index.
+        self.shared = SharedCaches()
+        self._factory = engine_factory or functools.partial(build_engine, shared=self.shared)
         self._engines: dict[ReasoningTier, OperatorResearchEngine] = {}
         self._building = asyncio.Lock()
         self.busy = asyncio.Lock()
@@ -467,13 +471,16 @@ def create_app(console: Console, static_dir: Path | None = None) -> FastAPI:
         return JSONResponse({"indexing": True})
 
     @app.get("/api/source/file")
-    async def source_file(id: str = Query(min_length=3, max_length=1024)) -> FileResponse:
+    async def source_file(request: Request, id: str = Query(min_length=3, max_length=1024)) -> FileResponse:
         """A cited file itself, through the reader's root and path checks.
 
         A PDF opens in the browser (the page adds "#page=N"); any other file is sent as
         a download, so a document's own HTML or script never runs inside the console.
+        Another website cannot link, frame or embed it (it could probe which files exist).
         """
 
+        if not _same_origin(request):
+            raise HTTPException(status_code=403, detail="cited files open only from this console")
         path = await _cited_file(console, id)
         inline = path.suffix.casefold() == ".pdf"
         return FileResponse(
@@ -485,12 +492,15 @@ def create_app(console: Console, static_dir: Path | None = None) -> FastAPI:
 
     @app.get("/api/source/text")
     async def source_text(
+        request: Request,
         id: str = Query(min_length=3, max_length=1024),
         start: int = Query(default=1, ge=1),
         end: int | None = Query(default=None, ge=1),
     ) -> JSONResponse:
         """The text the search read from a cited file, around the cited lines."""
 
+        if not _same_origin(request):
+            raise HTTPException(status_code=403, detail="cited files open only from this console")
         engine = await console.engine()
         label, relative = _split_source_id(id)
         if getattr(engine, "reader", None) is None:

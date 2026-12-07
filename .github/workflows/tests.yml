@@ -1,0 +1,46 @@
+# Runs every offline test folder on Linux and Windows for each push and pull request.
+# No model is needed: the live Ollama tests skip themselves when no model is installed.
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline-tests:
+    name: Offline tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Linux catches what Windows forgives (folder-name case, path separators).
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: "**/pyproject.toml"
+
+      - name: Install every package from its own pyproject
+        shell: bash
+        # Each package is installed from what it declares, so a missing dependency fails
+        # here instead of hiding behind the shared development environment.
+        run: |
+          python -m pip install --upgrade pip
+          packages=$(git ls-files '*pyproject.toml' | xargs -n1 dirname | sed 's/^/-e /')
+          python -m pip install $packages httpx
+
+      - name: Run all test folders
+        run: python 11_Projects/OperatorResearchEngine/scripts/run_tests.py

@@ -17,7 +17,9 @@ if ([string]::IsNullOrWhiteSpace($env:OLLAMA_MODEL)) {
     throw 'Set OLLAMA_MODEL to an already-installed local model. No model will be pulled automatically.'
 }
 
-$RuntimeRoot = 'C:\AGI_Runtime'
+$WorkspaceRoot = (Resolve-Path (Join-Path $ProjectRoot '..\..')).Path
+# Beside the workspace (C:\AGI -> C:\AGI_Runtime), as the Python settings default it.
+$RuntimeRoot = Join-Path (Split-Path $WorkspaceRoot -Parent) ((Split-Path $WorkspaceRoot -Leaf) + '_Runtime')
 if (-not [string]::IsNullOrWhiteSpace($env:AGI_RUNTIME_ROOT)) {
     $RuntimeRoot = $env:AGI_RUNTIME_ROOT
 }
@@ -29,7 +31,7 @@ try {
     Remove-Item -LiteralPath $Probe -Force
 }
 catch {
-    throw "Runtime log root is not writable: $LogRoot. Fix permissions or set AGI_RUNTIME_ROOT to a writable runtime directory outside C:\AGI. $($_.Exception.Message)"
+    throw "Runtime log root is not writable: $LogRoot. Fix permissions or set AGI_RUNTIME_ROOT to a writable runtime directory outside $WorkspaceRoot. $($_.Exception.Message)"
 }
 
 & $Python -m operator_research_engine.app --goal $Goal

@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "Web search with a daily cap"
 requires-python = ">=3.11"
 dependencies = [
+    "agi-contracts>=0.1.0",
     "agi-tool-core>=0.1.0",
     "pydantic>=2.7,<3",
 ]

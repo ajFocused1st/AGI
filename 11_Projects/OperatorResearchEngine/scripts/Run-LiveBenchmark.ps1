@@ -3,7 +3,8 @@ param(
     [string]$Model = 'llama3:latest',
     [int]$Iterations = 3,
     [double]$TimeoutSeconds = 120,
-    [string]$OutputRoot = 'C:\AGI_Runtime\benchmark-results\live-reliability-v1'
+    # Empty: <runtime root>\benchmark-results\live-reliability-v1.
+    [string]$OutputRoot = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,9 +17,16 @@ if ($TimeoutSeconds -le 0) {
     throw 'TimeoutSeconds must be greater than 0.'
 }
 
-$WorkspaceRoot = 'C:\AGI'
-$RuntimeRoot = 'C:\AGI_Runtime'
 $ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$WorkspaceRoot = (Resolve-Path (Join-Path $ProjectRoot '..\..')).Path
+# Beside the workspace (C:\AGI -> C:\AGI_Runtime), as the Python settings default it.
+$RuntimeRoot = Join-Path (Split-Path $WorkspaceRoot -Parent) ((Split-Path $WorkspaceRoot -Leaf) + '_Runtime')
+if (-not [string]::IsNullOrWhiteSpace($env:AGI_RUNTIME_ROOT)) {
+    $RuntimeRoot = $env:AGI_RUNTIME_ROOT
+}
+if ([string]::IsNullOrWhiteSpace($OutputRoot)) {
+    $OutputRoot = Join-Path $RuntimeRoot 'benchmark-results\live-reliability-v1'
+}
 $Python = Join-Path $ProjectRoot '.venv\Scripts\python.exe'
 
 if (-not (Test-Path -LiteralPath $WorkspaceRoot -PathType Container)) {

@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from agi_agent_runtime import ReasoningTier
+from agi_contracts import AgentProfile
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
@@ -155,6 +156,16 @@ def load_settings(config_path: str | Path | None = None) -> ProjectSettings:
     if not isinstance(raw, dict):
         raise ValueError("project configuration must be a mapping")
     raw["workspace_root"] = workspace_root
+    # Tracked configs name paths relative to the workspace, so a clone works wherever it lives.
+    if "profile_path" in raw:
+        raw["profile_path"] = workspace_path(raw["profile_path"], workspace_root)
+    if isinstance(raw.get("document_roots"), list):
+        raw["document_roots"] = [workspace_path(root, workspace_root) for root in raw["document_roots"]]
+    raw["runtime_root"] = (
+        workspace_path(raw["runtime_root"], workspace_root)
+        if raw.get("runtime_root")
+        else default_runtime_root(workspace_root)
+    )
 
     ollama = dict(raw.get("ollama") or {})
     if "OLLAMA_BASE_URL" in os.environ:
@@ -193,6 +204,53 @@ def load_settings(config_path: str | Path | None = None) -> ProjectSettings:
     if "AGI_DOCUMENT_ROOT" in os.environ:
         raw["document_roots"] = [os.environ["AGI_DOCUMENT_ROOT"]]
     return ProjectSettings.model_validate(raw)
+
+
+def workspace_path(value: object, workspace_root: Path) -> Path:
+    """A path from a tracked file: absolute as written, otherwise relative to the workspace."""
+
+    path = Path(str(value)).expanduser()
+    return path if path.is_absolute() else workspace_root / path
+
+
+def default_runtime_root(workspace_root: Path) -> Path:
+    """Where logs and caches go when no config names it: AGI_RUNTIME_ROOT, else a sibling.
+
+    The sibling of C:\\AGI is C:\\AGI_Runtime; of ~/src/AGI, ~/src/AGI_Runtime. It is never
+    inside the workspace, which holds only versioned files.
+    """
+
+    configured = os.environ.get("AGI_RUNTIME_ROOT")
+    if configured:
+        return Path(configured).expanduser().resolve()
+    return (workspace_root.parent / f"{workspace_root.name}_Runtime").resolve()
+
+
+def load_profile(path: Path, workspace_root: Path) -> AgentProfile:
+    """An agent profile, with document roots written relative to the workspace made absolute.
+
+    The contract still sees only absolute roots: relative ones are resolved here, against
+    the workspace, never against whatever folder the program was started from.
+    """
+
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError("agent profile must be a mapping")
+    roots = raw.get("allowed_document_roots")
+    if isinstance(roots, list):
+        raw["allowed_document_roots"] = [
+            str(workspace_path(root, workspace_root).resolve())
+            if isinstance(root, str) and not _is_absolute_anywhere(root)
+            else root
+            for root in roots
+        ]
+    return AgentProfile.model_validate(raw)
+
+
+def _is_absolute_anywhere(text: str) -> bool:
+    # "C:\..." on Linux, or "/srv/..." on Windows, is still meant as absolute: leave it to
+    # the contract (and the root-match check) rather than gluing it onto the workspace.
+    return PureWindowsPath(text).is_absolute() or PurePosixPath(text).is_absolute() or text.startswith(("\\", "/"))
 
 
 def read_env_file(path: Path) -> dict[str, str]:
