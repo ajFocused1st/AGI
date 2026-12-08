@@ -283,6 +283,7 @@ class ReadOnlyFileSearch(BaseTool[ReadOnlyFileSearchInput, FileSearchOutput]):
             max_result_chars=self.config.max_result_chars,
             meaning=meaning if self._embedder is not None else None,
         )
+        ranked = _whole_pages(ranked)
         # Every table row the query pins down, ahead of the ranked passages: a count or
         # a filtered list needs all matching rows, which the top few passages may miss.
         table_matches = [
@@ -823,6 +824,98 @@ def _bounded(units: list[_Unit], limit: int, max_chars: int) -> tuple[list[_Unit
         selected.append(unit)
         used += len(unit.text)
     return selected, len(units) > len(selected)
+
+
+# PDF pages given whole: at most this many per search, and only pages up to this long.
+WHOLE_PAGES_PER_SEARCH = 2
+MAX_WHOLE_PAGE_CHARS = 3_500
+_PAGE_LINE = re.compile(r"^\[Page (\d+)\]$")
+
+
+def _page_bounds(lines: list[str], line_start: int, line_end: int) -> list[tuple[int, int]]:
+    """The 1-based first and last text lines of each PDF page that lines start..end touch.
+
+    Empty when the text has no page marker at or before the start.
+    """
+
+    marker = next(
+        (number for number in range(min(line_start, len(lines)), 0, -1) if _PAGE_LINE.match(lines[number - 1])),
+        None,
+    )
+    pages: list[tuple[int, int]] = []
+    while marker is not None and marker <= max(line_end, line_start):
+        following = next(
+            (number for number in range(marker + 1, len(lines) + 1) if _PAGE_LINE.match(lines[number - 1])),
+            None,
+        )
+        pages.append((marker + 1, (following or len(lines) + 1) - 1))
+        marker = following
+    return pages
+
+
+def _page_text(lines: list[str], first: int, last: int) -> str:
+    return " ".join(" ".join(line.split()) for line in lines[first - 1 : last] if line.strip())
+
+
+def _widened(unit: _Unit) -> tuple[int, int, str] | None:
+    """Lines and text of the whole page(s) for a passage, or None to keep the passage.
+
+    Every page the passage touches when they fit together; else the page holding most of
+    the passage, if it fits on its own.
+    """
+
+    lines = unit.document.lines
+    pages = _page_bounds(lines, unit.line_start, unit.line_end)
+    if not pages:
+        return None
+    first, last = pages[0][0], pages[-1][1]
+    if len(pages) > 1:
+        whole = " ".join(_page_text(lines, start, end) for start, end in pages)
+        if len(whole) <= MAX_WHOLE_PAGE_CHARS:
+            return (first, last, whole) if len(whole) > len(unit.text) else None
+
+        def share(page: tuple[int, int]) -> int:
+            return len(_page_text(lines, max(page[0], unit.line_start), min(page[1], unit.line_end)))
+
+        first, last = max(pages, key=share)
+    text = _page_text(lines, first, last)
+    if len(unit.text) < len(text) <= MAX_WHOLE_PAGE_CHARS:
+        return first, last, text
+    return None
+
+
+def _whole_pages(ranked: list[_Unit]) -> list[_Unit]:
+    """The best few passages from PDF pages widened to their whole page.
+
+    Passages are cut about 800 characters from the start of a section, and a financial
+    statement page runs to 3,000: the line asked about (capital expenditure, dividends paid)
+    often sat on the page the search found, just past the passage, and the answer said it was
+    missing. A statement page is short enough to give whole. Other passages from a widened
+    page are dropped (the page holds them). Text without page markers is unchanged.
+    """
+
+    result: list[_Unit] = []
+    given: list[tuple[str, str, int, int]] = []
+    for unit in ranked:
+        if any(
+            (unit.document.root_label, unit.document.relative_path) == (label, path)
+            and first <= unit.line_start
+            and unit.line_end <= last
+            for label, path, first, last in given
+        ):
+            continue  # already given as part of a whole page
+        found = None
+        if len(given) < WHOLE_PAGES_PER_SEARCH and not unit.is_heading:
+            found = _widened(unit)
+        if found is None:
+            result.append(unit)
+            continue
+        page = copy.copy(unit)
+        page.line_start, page.line_end, page.text = found
+        # The page's own marker line counts as inside it, so a passage opening on it is held.
+        given.append((unit.document.root_label, unit.document.relative_path, page.line_start - 1, page.line_end))
+        result.append(page)
+    return result
 
 
 def _comparison_units(units: list[_Unit], terms: set[str]) -> list[_Unit]:

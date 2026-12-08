@@ -507,6 +507,10 @@ class RuleBasedEvaluator:
             (answer_numbers & cited_numbers) - {n for n in goal_numbers if len(n) == 4}, key=float
         )
         unsupported_numbers = {n for n in unsupported_numbers if not _recomputed(n, operands)}
+        # A cited figure restated in a larger unit ("$4,625 million, about $4.6 billion").
+        unsupported_numbers = {
+            n for n in unsupported_numbers if not _restated(n, cited_numbers, answer_for_support)
+        }
         unsupported_dates += sorted(unsupported_numbers)
         # Words that only restate the question prove nothing: what the answer adds (the
         # actual answer) must be at least half supported by the cited text.
@@ -860,7 +864,9 @@ def stated_absence_evidence(goal: str, evidence: Sequence[EvidenceReference]) ->
 
     "The Archive does not publish individual salaries or personal pay grades" answers
     "What pay grade was assigned to X?" as fully as a number would: it is the source for
-    an answer saying the documents do not give it.
+    an answer saying the documents do not give it. Sentences longer than
+    MAX_ABSENCE_SENTENCE_CHARS are run-on PDF text, not a statement of absence (see
+    ``unverified_absence``).
     """
 
     goal_tokens = _concrete_tokens(goal) - _FRAMING_TOKENS
@@ -868,7 +874,8 @@ def stated_absence_evidence(goal: str, evidence: Sequence[EvidenceReference]) ->
         item
         for item in evidence
         if any(
-            (_EXPLICIT_ABSENCE.search(sentence) or contains_uncertainty_statement(sentence))
+            len(" ".join(sentence.split())) <= MAX_ABSENCE_SENTENCE_CHARS
+            and (_EXPLICIT_ABSENCE.search(sentence) or contains_uncertainty_statement(sentence))
             and len((_concrete_tokens(sentence) - _FRAMING_TOKENS) & goal_tokens) >= 2
             for sentence in _SENTENCE_SPLIT.split(item.excerpt or "")
         )
@@ -1823,6 +1830,45 @@ def _recomputed(target: str, operands: list[str]) -> bool:
             candidates += [first / second] if second else []
             candidates += [second / first] if first else []
             if any(same(candidate) for candidate in candidates):
+                return True
+    return False
+
+
+_SCALE_WORDS = {"thousand": 1e3, "million": 1e6, "mn": 1e6, "billion": 1e9, "bn": 1e9}
+_SCALED_NUMBER = re.compile(
+    r"(?<![\w.])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(thousand|million|mn|billion|bn)\b",
+    re.IGNORECASE,
+)
+
+
+def _restated(target: str, cited_numbers: set[str], answer: str) -> bool:
+    """Whether target is a cited figure the answer itself restates in a larger unit.
+
+    "Capital spending was $4,625 million (about $4.6 billion)": 4.6 is 4,625 million
+    written in billions and rounded to the decimals shown. Strict: both figures must carry
+    their unit word in the answer, the cited one must be cited, the unit must grow, and the
+    restatement must keep at least two significant digits.
+    """
+
+    if len(target.replace(".", "").lstrip("0")) < 2:
+        return False
+    # Rounded to the decimals written: within half a unit of the last digit (4,625 million is
+    # both $4.6 and $4.63 billion). Compared this way, not with round(), so a value exactly
+    # halfway (4.625 -> 4.63) is not lost to binary floating point.
+    half_unit = 0.5 * 10 ** -len(target.partition(".")[2]) * (1 + 1e-9)
+    pairs = [
+        (match.group(1).replace(",", ""), _SCALE_WORDS[match.group(2).casefold()])
+        for match in _SCALED_NUMBER.finditer(answer)
+    ]
+    target_scales = {
+        scale for value, scale in pairs if (value.rstrip("0").rstrip(".") if "." in value else value) == target
+    }
+    for value, scale in pairs:
+        normalized = value.rstrip("0").rstrip(".") if "." in value else value
+        if normalized not in cited_numbers:
+            continue
+        for target_scale in target_scales:
+            if target_scale > scale and abs(float(value) * scale / target_scale - float(target)) <= half_unit:
                 return True
     return False
 

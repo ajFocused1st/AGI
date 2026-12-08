@@ -550,6 +550,28 @@ class UnverifiedAbsenceTests(unittest.TestCase):
         found = stated_absence_evidence("What personal pay grade was assigned to Tovan Mire?", [plain, phones, pay])
         self.assertEqual(found, [pay])
 
+    def test_run_on_pdf_text_is_not_a_passage_stating_an_absence(self) -> None:
+        # FinanceBench: a 622-character run of 10-K text ("... dates are unknown ... cash ...")
+        # was attached as the source of an off-topic "no information" answer, which then passed.
+        from uuid import uuid4
+
+        from agi_contracts import EvidenceReference
+        from agi_evaluation import stated_absence_evidence
+
+        goal = "What is the FY2017 operating cash flow ratio for Adobe, using total current liabilities?"
+        run_on = (
+            "As the payment dates for deferred compensation are unknown the balances are not reflected "
+            "in the operating cash table and current liabilities include accrued items "
+        ) * 4
+        self.assertGreater(len(run_on), 300)
+        long = EvidenceReference(evidence_id=uuid4(), source_id="d", source_path="r.pdf", excerpt=run_on)
+        self.assertEqual(stated_absence_evidence(goal, [long]), [])
+        short = EvidenceReference(
+            evidence_id=uuid4(), source_id="d", source_path="r.pdf",
+            excerpt="The operating cash flow ratio for Adobe is not reported.",
+        )
+        self.assertEqual(stated_absence_evidence(goal, [short]), [short])
+
 
 if __name__ == "__main__":
     unittest.main()

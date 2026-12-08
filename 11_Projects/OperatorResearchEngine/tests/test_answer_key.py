@@ -103,6 +103,24 @@ class AnswerKeyScoringTests(unittest.TestCase):
         self.assertTrue(is_correct(percent, "The change was -0.012."))
         self.assertFalse(is_correct(percent, "Margin fell by 2.1%."))
 
+    def test_an_input_near_the_key_is_not_the_answer(self) -> None:
+        fcf = {"id": 11, "category": "metric", "question": "q", "answer": "$3215.00", "number": 3215.0}
+        worked = ("Operating cash was $3,189.6 million and capex $460.8 million; free cash flow is "
+                  "$3,189.6 - 460.8 = $2,728.8 million.")
+        self.assertFalse(is_correct(fcf, worked))
+        self.assertTrue(is_correct(fcf, worked.replace("$2,728.8", "$3,215.0")))
+        missing = ("The evidence does not contain EBITDA; it gives only net income ($3,190 million) and "
+                   "depreciation ($2,763 million).")
+        self.assertFalse(is_correct(fcf, missing))
+
+    def test_dates_pages_and_citation_ids_are_not_the_answer(self) -> None:
+        total = {"id": 12, "category": "metric", "question": "q", "answer": "$59268.00", "number": 59268.0}
+        self.assertTrue(is_correct(total, "Total assets were $59,268 million as of August 29, 2021."))
+        self.assertTrue(is_correct(total, "Total assets were $59,268 million in 2021 [COSTCO_2021_10K.pdf (page 37)]."))
+        self.assertTrue(is_correct(total, "Total assets (evidence_id: 1375e1e9-3c07-53ed-b357-72b04b85c7fd) were $59,268 million."))
+        restated = {"id": 13, "category": "metric", "question": "q", "answer": "$4.60", "number": 4.6}
+        self.assertTrue(is_correct(restated, "Capital spending was $4,625 million (about $4.6 billion)."))
+
     def test_external_dataset_is_found_outside_the_repo_with_its_own_profile(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "unseen_v1"

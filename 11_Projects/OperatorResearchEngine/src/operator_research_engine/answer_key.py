@@ -116,16 +116,44 @@ def _key_tolerance(item: dict[str, Any], value: float) -> float:
     return max(abs(value) * float(item.get("number_tolerance", 0.01)), half_digit)
 
 
+_MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December"
+# Text in an answer's lead that holds digits but no quantity: citations, evidence ids, dates.
+_NOT_QUANTITIES = (
+    re.compile(r"\[[^\]]*\]"),  # [FILE.pdf (page 66)]
+    re.compile(r"\((?:[^()]*\b(?:evidence|page|pages)\b[^()]*)\)", re.IGNORECASE),
+    re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE),
+    re.compile(rf"\b(?:{_MONTHS})\s+\d{{1,2}}(?:,\s*(?:19|20)\d\d)?", re.IGNORECASE),
+    re.compile(r"\bpages?\s+\d+(?:\s*[-–]\s*\d+)?", re.IGNORECASE),
+    re.compile(r"(?<![\w.,$])(?:19|20)\d\d(?![\w,%]|\.\d)"),  # a year
+)
+
+
+def _stated_answer(answer: str) -> float | None:
+    """The figure an answer gives: the last quantity in its first paragraph.
+
+    A worked answer lists its inputs and ends on the result ("cash from operations was
+    $3,189.6 million and capex $460.8 million, so free cash flow was $2,728.8 million"); a
+    plain answer has one figure ("about $4.6 billion" after "$4,625 million" is the same
+    figure restated). Dates, years, page numbers and citation ids are not quantities.
+    """
+
+    lead = answer.strip().split("\n\n", 1)[0]
+    for pattern in _NOT_QUANTITIES:
+        lead = pattern.sub(" ", lead)
+    numbers = _numbers_in(lead)
+    return numbers[-1] if numbers else None
+
+
 def matches_number(item: dict[str, Any], answer: str) -> bool:
-    """Numeric keys (``"number"``): right when the answer's first paragraph gives the value,
-    within tolerance, at any common scale ($1.58 billion for 1577 million; 0.2426 for 24.26%).
-    Sign is ignored, since "fell 1.2%" states -1.2% correctly. Only the first paragraph counts,
-    so intermediate figures in a worked explanation cannot match by accident."""
+    """Numeric keys (``"number"``): right when the figure the answer states (see
+    ``_stated_answer``) is the value, within tolerance, at any common scale ($1.58 billion for
+    1577 million; 0.2426 for 24.26%). Sign is ignored, since "fell 1.2%" states -1.2%
+    correctly. An input of the calculation that happens to be near the key does not count."""
     expected = abs(float(item["number"]))
     tolerance = _key_tolerance(item, expected)
-    lead = answer.strip().split("\n\n", 1)[0]
+    found = _stated_answer(answer)
     scales = (1, 1e3, 1e-3, 1e6, 1e-6, 100, 0.01)
-    return any(abs(found * scale - expected) <= tolerance for found in _numbers_in(lead) for scale in scales)
+    return found is not None and any(abs(found * scale - expected) <= tolerance for scale in scales)
 
 
 def is_correct(item: dict[str, Any], answer: str) -> bool:
@@ -368,8 +396,12 @@ def answer_target_found(item: dict[str, Any], match: dict[str, Any]) -> bool:
         pages = {page for page in item.get("pages") or [] if page is not None}
         # Keys may count pages from 0 or from 1; either neighbouring page counts.
         wanted = pages | {page + 1 for page in pages}
-        found = re.match(r"page (\d+)", match.get("location") or "")
-        return bool(found and int(found.group(1)) in wanted)
+        found = re.match(r"pages? (\d+)(?:-(\d+))?", match.get("location") or "")
+        if not found:
+            return False
+        first = int(found.group(1))
+        last = int(found.group(2) or first)
+        return any(first <= page <= last for page in wanted)
     snippet = normalize(match.get("snippet") or "")
     return any(
         normalize(str(source.get("quote", ""))) in snippet
